@@ -427,11 +427,7 @@ export default function GradeNumeros() {
                                         : "Continuar para pagamento — R$ 45,00"}
                                 </button>
 
-                                <p className="mt-3 text-center text-xs leading-5 text-[#756570]">
-                                    Ambiente de teste. A cota será reservada no servidor
-                                    ao iniciar a compra. O pagamento só será confirmado
-                                    após verificação no Mercado Pago.
-                                </p>
+                                
                             </div>
                         </div>
                     )}
