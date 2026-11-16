@@ -1,70 +1,45 @@
 
 import Link from "next/link";
 
+import { Cormorant_Garamond } from "next/font/google";
+
+const cormorant = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["400"],
+});
+
 export default function Cabecalho() {
   return (
-    <header
-      className="sticky top-0 z-50 px-6 py-5 shadow-md"
-      style={{ backgroundColor: "#fdf9f7" }}
-    >
+    <header className="cabecalho">
       <div className="mx-auto flex max-w-7xl flex-col gap-5 md:flex-row md:items-center md:justify-between">
 
         {/* Identidade do projeto */}
-        <Link href="/" className="group">
-          <h1
-            className="text-[32px] font-[arial] tracking-tight"
-            style={{ color: "#d30867" }}
-          >
-            Um Sonho por um Sonho
+        <Link href="/" className="cabecalho-logo">
+          <span className="cabecalho-logo-bolinha" />
+          <h1 className={`cabecalho-titulo ${cormorant.className}`}>
+            Uma Clássica
           </h1>
-
-          <p
-            className="mt-1 text-sm font-medium"
-
-          >
-            Uma campanha para realizar um sonho
-          </p>
         </Link>
 
         {/* Menu de navegação */}
         <nav
           aria-label="Navegação principal"
-          className="flex flex-wrap items-center gap-x-6 gap-y-3 text-[16px] font-[arial]"
+          className="menu-navegacao flex flex-wrap items-center gap-x-6 gap-y-3"
         >
-          <Link
-            href="/"
-            className="transition-colors duration-200 hover:text-[#d2006c]"
-
-          >
+          <Link href="/" className="menu-link">
             Início
           </Link>
 
-          <Link
-            href="/numeros"
-            className="transition-colors duration-200 hover:text-[#d2006c]"
-
-          >
+          <Link href="/numeros" className="menu-link">
             Números
           </Link>
 
-          <Link
-            href="/regulamento"
-            className="transition-colors duration-200 hover:text-[#d2006c]"
-
-          >
+          <Link href="/regulamento" className="menu-link">
             Regulamento
-          </Link>
-
-          <Link
-            href="/transparencia"
-            className="transition-colors duration-200 hover:text-[#d2006c]"
-
-          >
-            Transparencia
           </Link>
         </nav>
 
       </div>
-    </header>
+    </header >
   );
 }

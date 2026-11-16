@@ -191,10 +191,10 @@ useEffect(() => {
     }
 
     return (
-        <section className="min-h-screen bg-[#FFF8FB] px-4 py-10 font-sans text-gray-900 sm:px-6">
+       <section className="min-h-screen bg-gradient-to-r from-white to-[#FEDFEB] px-4 py-10 font-sans text-gray-900 sm:px-6">
             <div className="mx-auto max-w-6xl">
 
-                <section className="rounded-2xl bg-[#FFF8FB] px-6 py-8 text-white sm:px-8">
+                <section className="rounded-2xl bg-[#FDF9F7] px-6 py-8 text-white sm:px-8">
 
                     <p className="font-[Arial]  text-[30px] uppercase tracking-wide text-[#D2006C]">
                         Rumo à Espanha
@@ -240,7 +240,7 @@ useEffect(() => {
                     />
                 </section>
 
-                <section className="mt-8 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-8">
+              <section className="mt-8 rounded-2xl border border-gray-200 bg-[#FAF7F2] p-5 shadow-sm sm:p-8">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <h2 className="text-xl font-bold">
                             Grade de números

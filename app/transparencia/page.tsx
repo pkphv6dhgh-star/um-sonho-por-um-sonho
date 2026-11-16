@@ -78,7 +78,7 @@ export default async function Transparencia() {
             </div>
 
             <div className="rounded-xl border border-blue-200 bg-blue-50 p-5">
-              <p className="text-sm text-blue-800">Marcadas como pagas</p>
+              <p className="text-sm text-blue-800">Pagas</p>
               <p className="mt-2 text-3xl font-bold text-blue-900">
                 {pagas}
               </p>

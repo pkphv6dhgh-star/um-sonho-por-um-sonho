@@ -1,78 +1,114 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { supabase } from "@/lib/supabase";
 
-export default function Home() {
+import { Cormorant_Garamond } from "next/font/google";
+
+const cormorant = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["400"],
+});
+
+export const instant = false;
+
+export default async function Home() {
+  const { data: cotas, error } = await supabase
+    .from("raffle_numbers")
+    .select("numero, status");
+
+  const total = cotas?.length ?? 0;
+
+  const livres =
+    cotas?.filter((cota) => cota.status === "livre").length ?? 0;
+
+  const reservadas =
+    cotas?.filter((cota) => cota.status === "reservada").length ?? 0;
+
+  const pagas =
+    cotas?.filter((cota) => cota.status === "paga").length ?? 0;
+
+  const percentualVendido =
+    total > 0 ? (pagas / total) * 100 : 0;
+
   return (
-    <main className="min-h-screen bg-[#FADADD] text-[#352832]">
+    <main className="min-h-screen bg-[#fff8fb] text-[#171318]">
 
       {/* DESTAQUE PRINCIPAL */}
-      <section className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-12 sm:px-8 lg:grid-cols-2 lg:py-20">
+      <section className="bg-[linear-gradient(110deg,#fce4ef_0%,#fff5fa_52%,#fff_100%)]">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-8 lg:min-h-[650px] lg:grid-cols-2 lg:gap-14 lg:py-20">
 
-        <div className="order-2 lg:order-1">
-          <span className="inline-block rounded-full border border-pink-200 bg-pink-50 px-4 py-2 text-[26px] font-bold uppercase tracking-widest text-[#a34c79]">
-            Um Sonho por um Sonho
-          </span>
+          <div className="order-2 lg:order-1">
 
-          <h1 className="mt-6 text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl lg:text-6xl">
-            Um sonho pode mudar uma{" "}
-            <span className="text-[#bd6392]">história.</span>
-          </h1>
+            <span className="inline-flex items-center rounded-full border border-pink-200 bg-white/70 px-4 py-2 text-sm font-[12px] text-[#f51b91]">
+              Um Sonho por um Sonho
+            </span>
 
-          <p className="mt-6 max-w-xl text-lg leading-8 text-[#756570]">
-            Uma clássica, um sonho por um sonho.
-            Concorra a uma Yamaha DT 200 1991 reformada — e ajude
-            a transformar um intercâmbio em realidade.
-            Apenas R$ 45,00 por cota.
-          </p>
+            <h1 className="mt-7 font-serif text-5xl font-normal leading-[1.08] tracking-tight text-[#171318] sm:text-6xl lg:text-7xl">
+              Uma <span className="text-[#f51b91]">clássica</span>, um{" "}
+              <span className="text-[#f51b91]">sonho</span> por um sonho.
+            </h1>
 
-          <div className="mt-8 flex flex-wrap gap-4">
-            <Link
-              href="/regulamento"
-              className="rounded-full bg-[#a94f7e] px-7 py-3.5 font-semibold text-white shadow-lg shadow-pink-200 transition hover:bg-[#d2006c]"
-            >
-              Conhecer a campanha
-            </Link>
+            <p className="mt-7 max-w-xl text-lg leading-8 text-[#51434d]">
+              Uma clássica, um sonho por um sonho.
+              Concorra a uma Yamaha DT 200 1991 reformada — e ajude
+              a transformar um intercâmbio em realidade.
+              Apenas R$ 45,00 por cota.
+            </p>
 
-            <Link
-              href="/transparencia"
-              className="rounded-full border border-[#d9b5c9] bg-white px-7 py-3.5 font-semibold text-[#93466f] transition hover:bg-pink-50"
-            >
-              Ver transparência
-            </Link>
+            <div className="mt-9 flex flex-wrap gap-4">
+              <Link
+                href="/regulamento"
+                className="botao-principal"
+              >
+                Conhecer a campanha
+              </Link>
+
+              <Link
+                href="/transparencia"
+                className="botao-secundario"
+              >
+                Ver transparência
+              </Link>
+            </div>
+
           </div>
-        </div>
 
-        {/* FOTO PRINCIPAL DA MOTO */}
-        <div className="order-1 overflow-hidden rounded-3xl border-4 border-white shadow-xl shadow-pink-200/60 lg:order-2">
-          <Image
-            src="/moto-real.jpg"
-            alt="Motocicleta Yamaha DT 200 ao pôr do sol"
-            width={1200}
-            height={1600}
-            priority
-            sizes="(max-width: 1024px) 100vw, 50vw"
-            className="h-[420px] w-full object-cover object-center sm:h-[550px]"
-          />
-        </div>
+          {/* FOTO PRINCIPAL DA MOTO */}
+          <div className="order-1 overflow-hidden rounded-[2rem] shadow-2xl shadow-pink-300/30 lg:order-2">
+            <Image
+              src="/moto-real.jpg"
+              alt="Motocicleta Yamaha DT 200 ao pôr do sol"
+              width={1200}
+              height={1600}
+              priority
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              className="h-[420px] w-full object-cover object-center sm:h-[550px]"
+            />
+          </div>
 
+        </div>
       </section>
 
       {/* APRESENTAÇÃO DA PROPOSTA */}
-      <section className="bg-white px-5 py-16 sm:px-8">
+      <section className="bg-white px-5 py-20 sm:px-8">
         <div className="mx-auto max-w-6xl">
 
           {/* TEXTO DE APRESENTAÇÃO */}
           <div className="mx-auto max-w-2xl text-center">
-            <span className="text-sm font-bold uppercase tracking-widest text-[#b45b88]">
+
+            <span className="text-sm font-bold uppercase tracking-[0.18em] text-[#f51b91]">
               Por trás da rifa
             </span>
 
-            <h2 className="mt-3 text-3xl font-bold sm:text-4xl">
-              Sua cota ajuda a colocar um sonho no mapa.
+            <h2 className="titulo-secao mt-4 font-serif font-normal">
+              Sua <span className="text-[#f51b91]">cota</span> ajuda a colocar um{" "}
+              <span className="text-[#f51b91]">sonho</span> no mapa.
             </h2>
 
-            <p className="mt-5 leading-8 text-[#756570]">
+
+
+            <p className="texto-padrao mt-6">
               Esta rifa nasceu de um propósito: viabilizar um intercâmbio
               — uma jornada de estudo, cultura e crescimento fora do país.
               Cada número vendido é um passo a mais nessa viagem,
@@ -82,13 +118,14 @@ export default function Home() {
               Duas histórias rodando juntas: a da moto que volta às ruas
               e a do projeto que decola.
             </p>
+
           </div>
 
           {/* FOTO E INFORMAÇÕES LADO A LADO */}
-          <div className="mt-12 grid items-stretch gap-6 md:grid-cols-2">
+          <div className="mt-14 grid items-stretch gap-8 md:grid-cols-2">
 
             {/* FOTO DA MOTOCICLETA */}
-            <div className="relative min-h-[420px] overflow-hidden rounded-3xl border-4 border-white shadow-xl shadow-pink-200/60">
+            <div className="relative min-h-[420px] overflow-hidden rounded-[2rem] shadow-xl shadow-pink-200/40">
 
               <Image
                 src="/moto-real.jpg"
@@ -101,17 +138,17 @@ export default function Home() {
             </div>
 
             {/* INFORMAÇÕES DA MOTOCICLETA */}
-            <div className="flex flex-col justify-center rounded-3xl border border-pink-100 bg-[#fff8fb] p-6 shadow-sm sm:p-8">
+            <div className="cartao-padrao flex flex-col justify-center bg-[#fff8fb] sm:p-8">
 
-              <span className="text-sm font-bold uppercase tracking-widest text-[#ff3f9a]">
+              <span className="text-sm font-bold uppercase tracking-[0.18em] text-[#f51b91]">
                 Conheça o prêmio
               </span>
 
-              <h3 className="mt-3 text-3xl font-extrabold text-[#352832]">
+              <h3 className="mt-4 font-serif text-4xl font-normal text-[#171318]">
                 Yamaha DT 200
               </h3>
 
-              <p className="mt-3 leading-7 text-[#756570]">
+              <p className="mt-4 leading-7 text-[#756570]">
                 Uma clássica de 1991, reformada do zero,
                 com documentação em dia e transferência sem pendências.
                 Uma máquina que volta às ruas em estado de exposição.
@@ -149,21 +186,74 @@ export default function Home() {
         </div>
       </section>
 
+      {/* PROGRESSO DAS COTAS */}
+      <section className="bg-[#fff8fb] px-5 py-12 sm:px-8">
+        <div className="mx-auto max-w-6xl">
+
+          {error ? (
+            <div className="rounded-2xl border border-pink-200 bg-white p-6 shadow-sm">
+              <p className="text-sm text-gray-600">
+                Não foi possível consultar o progresso das cotas no momento.
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-pink-200 bg-white p-6 shadow-sm">
+
+              <div className="flex items-center justify-between gap-4">
+                <h2 className="text-xl font-bold text-[#D2006C]">
+                  Progresso das cotas
+                </h2>
+
+                <span className="text-lg font-bold text-[#D2006C]">
+                  {percentualVendido.toFixed(1)}%
+                </span>
+              </div>
+
+              <p className="mt-3 text-sm text-gray-600">
+                {pagas} de {total} cotas marcadas como pagas
+              </p>
+
+              <div
+                className="mt-4 h-5 w-full overflow-hidden rounded-full bg-pink-100"
+                role="progressbar"
+                aria-label="Percentual de cotas marcadas como pagas"
+                aria-valuenow={percentualVendido}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className="h-full rounded-full bg-[#D2006C] transition-all duration-700"
+                  style={{ width: `${percentualVendido}%` }}
+                />
+              </div>
+
+              <p className="mt-3 text-sm text-gray-500">
+                {livres} cotas livres e {reservadas} reservadas.
+              </p>
+
+            </div>
+          )}
+
+        </div>
+      </section>
+
       {/* COMO FUNCIONA */}
-      <section className="px-5 py-16 sm:px-8">
+      <section className="bg-[#fff8fb] px-5 py-20 sm:px-8">
         <div className="mx-auto max-w-6xl">
 
           <div className="text-center">
-            <span className="text-sm font-bold uppercase tracking-widest text-[#b45b88]">
+
+            <span className="text-sm font-bold uppercase tracking-[0.18em] text-[#f51b91]">
               Entenda o projeto
             </span>
 
-            <h2 className="mt-3 text-3xl font-bold sm:text-4xl">
+            <h2 className="titulo-secao mt-4 font-serif font-normal">
               Como funciona?
             </h2>
+
           </div>
 
-          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
 
             {[
               {
@@ -189,13 +279,13 @@ export default function Home() {
             ].map((item) => (
               <div
                 key={item.numero}
-                className="rounded-3xl bg-white p-7 shadow-sm ring-1 ring-pink-100"
+                className="cartao-padrao transition duration-200 hover:-translate-y-1 hover:shadow-lg"
               >
-                <span className="text-3xl font-extrabold text-[#d18aad]">
+                <span className="font-serif text-4xl text-[#f51b91]">
                   {item.numero}
                 </span>
 
-                <h3 className="mt-5 text-xl font-bold">
+                <h3 className="mt-5 text-xl font-bold text-[#171318]">
                   {item.titulo}
                 </h3>
 
@@ -210,12 +300,12 @@ export default function Home() {
       </section>
 
       {/* ACESSO AOS NÚMEROS */}
-      <section className="px-5 py-16 text-center sm:px-8">
+      <section className="bg-[linear-gradient(110deg,#fce4ef,#fff5fa)] px-5 py-20 text-center sm:px-8">
         <div className="mx-auto max-w-3xl">
 
           <Link
             href="/numeros"
-            className="mt-7 inline-flex rounded-full bg-[#a94f7e] px-8 py-3.5 font-semibold text-white shadow-lg shadow-pink-200 transition hover:bg-[#d2006c]"
+            className="botao-principal"
           >
             Consultar números
           </Link>
@@ -224,8 +314,8 @@ export default function Home() {
       </section>
 
       {/* RODAPÉ */}
-      <footer className="bg-[#352832] px-5 py-8 text-center text-sm text-pink-100">
-        <p className="text-lg font-bold text-white">
+      <footer className="bg-[#fdf9f7] px-5 py-8 text-center text-sm">
+        <p className="font-serif text-xl font-bold text-[#f51b91]">
           Um Sonho por um Sonho
         </p>
       </footer>
