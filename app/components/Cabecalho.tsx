@@ -37,9 +37,14 @@ export default function Cabecalho() {
           <Link href="/regulamento" className="menu-link">
             Regulamento
           </Link>
+
+          <Link
+            href="/admin/login" className="menu-link">
+           Admin
+          </Link>
         </nav>
 
       </div>
-    </header >
+    </header>
   );
 }

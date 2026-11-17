@@ -144,9 +144,16 @@ export default async function Home() {
                 Conheça o prêmio
               </span>
 
-              <h3 className="mt-4 font-serif text-4xl font-normal text-[#171318]">
-                Yamaha DT 200
+
+
+              <h3 className="mt-4 font-serif text-3xl font-normal text-[#171318]">
+                Yamaha DT 200 ou{" "}
+                <span className="font-semibold text-[#A94F7E] text-[33px]" >
+                  R$ 10.000,00
+                </span>
               </h3>
+
+
 
               <p className="mt-4 leading-7 text-[#756570]">
                 Uma clássica de 1991, reformada do zero,
@@ -273,7 +280,7 @@ export default async function Home() {
               },
               {
                 numero: "04",
-                titulo: "Receba a moto",
+                titulo: "Receba o prêmio",
                 descricao: "Combinamos diretamente com o ganhador a entrega.",
               },
             ].map((item) => (

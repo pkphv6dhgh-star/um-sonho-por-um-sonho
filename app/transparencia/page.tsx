@@ -110,48 +110,53 @@ export default async function Transparencia() {
 
 
 
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-xl font-bold text-[#D2006C]">
-                Progresso das cotas
-              </h2>
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="text-xl font-bold text-[#D2006C]">
+              Progresso das cotas
+            </h2>
 
-              <span className="text-lg font-bold text-[#D2006C]">
-                {percentualVendido.toFixed(1)}%
-              </span>
-            </div>
-
-            <p className="mt-3 text-sm text-gray-600">
-              {pagas} de {total} cotas marcadas como pagas
-            </p>
-
-            <div
-              className="mt-4 h-5 w-full overflow-hidden rounded-full bg-pink-100"
-              role="progressbar"
-              aria-label="Percentual de cotas marcadas como pagas"
-              aria-valuenow={percentualVendido}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div
-                className="h-full rounded-full bg-[#D2006C] transition-all duration-700"
-                style={{ width: `${percentualVendido}%` }}
-              />
-            </div>
-
-            <p className="mt-3 text-sm text-gray-500">
-              {livres} cotas livres e {reservadas} reservadas.
-            </p>
-
+            <span className="text-lg font-bold text-[#D2006C]">
+              {percentualVendido.toFixed(1)}%
+            </span>
           </div>
+
+          <p className="mt-3 text-sm text-gray-600">
+            {pagas} de {total} cotas marcadas como pagas
+          </p>
+
+          <div
+            className="mt-4 h-5 w-full overflow-hidden rounded-full bg-pink-100"
+            role="progressbar"
+            aria-label="Percentual de cotas marcadas como pagas"
+            aria-valuenow={percentualVendido}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className="h-full rounded-full bg-[#D2006C] transition-all duration-700"
+              style={{ width: `${percentualVendido}%` }}
+            />
+          </div>
+
+          <p className="mt-3 text-sm text-gray-500">
+            {livres} cotas livres e {reservadas} reservadas.
+          </p>
 
         </div>
 
+      </div>
 
-        <p className="mt-8 text-sm leading-6 text-gray-500">
-          Ambiente de testes. Os indicadores representam os registros
-          encontrados no banco de dados e não comprovam vendas,
-          pagamentos ou autorização para realizar a campanha.
-        </p>
+      <section className="rodaoe mt-10 w-full">
+
+        {/* RODAPÉ */}
+        <footer className="w-full bg-[#fdf9f7] px-5 py-8 text-center text-sm">
+          <p className="font-serif text-xl font-bold text-[#f51b91]">
+            Um Sonho por um Sonho
+          </p>
+        </footer>
+
+      </section>
+
 
     </main>
   );

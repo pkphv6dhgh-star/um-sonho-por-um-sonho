@@ -199,11 +199,16 @@ export default function Regulamento() {
 
       </div>
 
-       <footer className="bg-[#352832] px-5 py-8 text-center text-sm text-pink-100">
-        <p className="text-lg font-bold text-white">
-          Um Sonho por um Sonho
-        </p>
-      </footer>
+        <section className="rodaoe mt-10 w-full">
+
+                {/* RODAPÉ */}
+                <footer className="w-full bg-[#fdf9f7] px-5 py-8 text-center text-sm">
+                    <p className="font-serif text-xl font-bold text-[#f51b91]">
+                        Um Sonho por um Sonho
+                    </p>
+                </footer>
+
+            </section>
     </main>
   );
 }
