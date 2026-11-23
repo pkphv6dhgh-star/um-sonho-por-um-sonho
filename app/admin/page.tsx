@@ -46,37 +46,7 @@ async function ConteudoAdmin() {
             Escolher cotas
           </Link>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="rounded-xl border border-[#F3DCE7] p-5">
-              <h3 className="font-semibold text-[#A94F7E]">
-                Registrar vendas
-              </h3>
-
-              <p className="mt-2 text-sm text-[#756570]">
-                Registrar vendas presenciais demonstrativas e pagamentos em dinheiro simulados.
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-[#F3DCE7] p-5">
-              <h3 className="font-semibold text-[#A94F7E]">
-                Consultar cotas
-              </h3>
-
-              <p className="mt-2 text-sm text-[#756570]">
-                Consultar os números e seus respectivos status.
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-[#F3DCE7] p-5">
-              <h3 className="font-semibold text-[#A94F7E]">
-                Histórico
-              </h3>
-
-              <p className="mt-2 text-sm text-[#756570]">
-                Consultar os registros administrativos.
-              </p>
-            </div>
-          </div>
+         
         </section>
 
         <RegistrarVendas />

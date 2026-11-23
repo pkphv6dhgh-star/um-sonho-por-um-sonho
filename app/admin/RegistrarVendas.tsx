@@ -17,6 +17,11 @@ export default function RegistrarVendas() {
     const [email, setEmail] = useState("");
     const [numerosTexto, setNumerosTexto] = useState("");
 
+    const [dadosRecebidos, setDadosRecebidos] = useState(false);
+    const [carregando, setCarregando] = useState(false);
+    const [erro, setErro] = useState("");
+    const [resultado, setResultado] = useState<ResultadoVenda | null>(null);
+
     useEffect(() => {
         const dadosSalvos = sessionStorage.getItem("um-sonho-admin-venda");
 
@@ -25,25 +30,32 @@ export default function RegistrarVendas() {
         try {
             const dados = JSON.parse(dadosSalvos);
 
-            setNome(dados.nome || "");
-            setTelefone(dados.telefone || "");
-            setEmail(dados.email || "");
-
-            if (Array.isArray(dados.numeros)) {
-                setNumerosTexto(
-                    dados.numeros
-                        .map((numero: number) => String(numero).padStart(4, "0"))
-                        .join(", ")
-                );
+            if (
+                !dados.nome ||
+                !dados.telefone ||
+                !dados.email ||
+                !Array.isArray(dados.numeros) ||
+                dados.numeros.length === 0
+            ) {
+                return;
             }
+
+            setNome(dados.nome);
+            setTelefone(dados.telefone);
+            setEmail(dados.email);
+
+            setNumerosTexto(
+                dados.numeros
+                    .map((numero: number) => String(numero).padStart(4, "0"))
+                    .join(", ")
+            );
+
+            setDadosRecebidos(true);
+
         } catch {
             sessionStorage.removeItem("um-sonho-admin-venda");
         }
     }, []);
-
-    const [carregando, setCarregando] = useState(false);
-    const [erro, setErro] = useState("");
-    const [resultado, setResultado] = useState<ResultadoVenda | null>(null);
 
     async function registrarVenda(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -93,12 +105,20 @@ export default function RegistrarVendas() {
 
             setResultado(dados.resultado);
 
+            // Remove os dados utilizados no registro.
             sessionStorage.removeItem("um-sonho-admin-venda");
 
+            // Limpa os campos.
             setNome("");
             setTelefone("");
             setEmail("");
             setNumerosTexto("");
+
+            // Atualiza a página após 3 segundos.
+            setTimeout(() => {
+                window.location.reload();
+            }, 3000);
+
         } catch {
             setErro("Não foi possível conectar ao servidor.");
         } finally {
@@ -112,8 +132,14 @@ export default function RegistrarVendas() {
             currency: "BRL",
         }).format(centavos / 100);
 
+    // Mantém o formulário oculto enquanto não recebe dados.
+    if (!dadosRecebidos) {
+        return null;
+    }
+
     return (
         <section className="mt-8 rounded-2xl border border-[#F3DCE7] bg-white p-6 shadow-sm">
+
             <div className="mb-6">
                 <h2 className="font-serif text-2xl font-bold text-[#A94F7E]">
                     Registrar venda presencial
@@ -124,18 +150,8 @@ export default function RegistrarVendas() {
                 </p>
             </div>
 
-            <div className="mb-6 rounded-xl border border-[#F3DCE7] bg-[#FFF8FA] p-4">
-                <p className="text-sm font-semibold text-[#A94F7E]">
-                    Ambiente demonstrativo
-                </p>
-
-                <p className="mt-1 text-sm text-[#756570]">
-                    Pagamento em dinheiro simulado. Valor por cota: R$ 45,00.
-                    Nenhuma transação financeira real será realizada.
-                </p>
-            </div>
-
             <form onSubmit={registrarVenda} className="space-y-5">
+
                 <div>
                     <label className="mb-2 block text-sm font-medium text-[#352832]">
                         Nome completo
@@ -153,6 +169,7 @@ export default function RegistrarVendas() {
                 </div>
 
                 <div className="grid gap-5 sm:grid-cols-2">
+
                     <div>
                         <label className="mb-2 block text-sm font-medium text-[#352832]">
                             Telefone
@@ -184,6 +201,7 @@ export default function RegistrarVendas() {
                             className="w-full rounded-xl border border-[#E8D6DF] px-4 py-3 text-sm outline-none focus:border-[#A94F7E]"
                         />
                     </div>
+
                 </div>
 
                 <div>
@@ -213,6 +231,7 @@ export default function RegistrarVendas() {
 
                 {resultado && (
                     <div className="rounded-xl border border-green-200 bg-green-50 p-5">
+
                         <h3 className="font-semibold text-green-800">
                             Venda demonstrativa registrada!
                         </h3>
@@ -231,16 +250,22 @@ export default function RegistrarVendas() {
                         <p className="mt-3 text-lg font-bold text-green-800">
                             Total: {formatarMoeda(resultado.total_centavos)}
                         </p>
+
+                        <p className="mt-2 text-xs text-green-700">
+                            Atualizando a página...
+                        </p>
+
                     </div>
                 )}
 
                 <button
                     type="submit"
-                    disabled={carregando}
+                    disabled={carregando || resultado !== null}
                     className="w-full rounded-xl bg-[#A94F7E] px-6 py-3 font-semibold text-white transition hover:bg-[#913D69] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                 >
-                    {carregando ? "Registrando..." : "Registrar venda de teste"}
+                    {carregando ? "Registrando..." : "Registrar venda"}
                 </button>
+
             </form>
         </section>
     );
