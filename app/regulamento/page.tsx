@@ -102,10 +102,7 @@ export default function Regulamento() {
           </h2>
 
           <p className="leading-relaxed text-gray-700">
-            A porcentagem de cotas vendidas é atualizada nesta página. Adicionalmente,
-            participantes inscritos recebem, a cada 15 dias,
-            um lembrete via WhatsApp com o progresso da rifa,
-            novidades sobre o projeto apoiado e a previsão da data do sorteio.
+            A porcentagem de cotas vendidas é atualizada nesta página e a previsão da data do sorteio.
           </p>
         </section>
 
@@ -132,7 +129,7 @@ export default function Regulamento() {
           </h2>
 
           <p className="leading-relaxed text-gray-700">
-            Esta rifa é uma iniciativa 100% independente, organizada por pessoa
+            Esta campanha é uma iniciativa 100% independente, organizada por pessoa
             física com finalidade exclusiva de apoiar um projeto pessoal de intercâmbio.
             NÃO possui qualquer vínculo, patrocínio,
             parceria ou relação comercial com a Yamaha Motor, suas concessionárias,

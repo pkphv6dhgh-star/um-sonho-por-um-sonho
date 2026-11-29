@@ -2,26 +2,11 @@
 import { NextResponse, connection } from "next/server";
 import { supabase } from "@/lib/supabase";
 
-
 export async function GET() {
     await connection();
+
     try {
-            const { data: liberadas, error: erroExpiracao } =
-            await supabase.rpc("expirar_reservas_cotas");
-
-        if (erroExpiracao) {
-            console.error(
-                "Erro ao expirar reservas:",
-                erroExpiracao
-            );
-
-            return NextResponse.json(
-                { mensagem: "Não foi possível atualizar as reservas." },
-                { status: 500 }
-            );
-        }
-
-        // 2. Consultar as cotas atualizadas.
+        // Consulta as cotas. A expiração é realizada pelo Supabase Cron.
         const { data, error } = await supabase
             .from("raffle_numbers")
             .select("numero, status")
@@ -54,7 +39,6 @@ export async function GET() {
                     (cota) => cota.status === "paga"
                 ).length,
                 cotas,
-                reservasLiberadas: liberadas ?? 0,
             },
             {
                 headers: {

@@ -1,9 +1,11 @@
 
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { verificarSessaoAdmin } from "@/lib/admin-session";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 
 export async function GET() {
+  await connection();
+
   try {
     // Verifica se o administrador está autenticado
     const autenticado = await verificarSessaoAdmin();
@@ -40,12 +42,19 @@ export async function GET() {
     }
 
     if (!compras || compras.length === 0) {
-      return NextResponse.json({
-        compradores: [],
-        totalCompradores: 0,
-        totalCotas: 0,
-        valorTotalCentavos: 0,
-      });
+      return NextResponse.json(
+        {
+          compradores: [],
+          totalCompradores: 0,
+          totalCotas: 0,
+          valorTotalCentavos: 0,
+        },
+        {
+          headers: {
+            "Cache-Control": "no-store",
+          },
+        }
+      );
     }
 
     // Identifica os participantes das compras

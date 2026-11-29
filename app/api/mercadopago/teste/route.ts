@@ -8,13 +8,8 @@ export async function POST(request: Request) {
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     const accessToken = process.env.MERCADOPAGO_ACCESS_TOKEN;
 
-    const webhookUrl =
-        process.env.MERCADOPAGO_WEBHOOK_URL ||
-        "";
-
-    const siteUrl =
-        process.env.MERCADOPAGO_SITE_URL ||
-        "";
+    const webhookUrl = process.env.MERCADOPAGO_WEBHOOK_URL || "";
+    const siteUrl = process.env.MERCADOPAGO_SITE_URL || "";
 
     if (!supabaseUrl || !serviceRoleKey || !accessToken) {
         return NextResponse.json(
@@ -26,17 +21,9 @@ export async function POST(request: Request) {
     try {
         const dados = await request.json();
 
-        const numeroTexto = String(dados.numero ?? "");
         const nome = String(dados.nome ?? "").trim();
         const telefone = String(dados.telefone ?? "").trim();
         const email = String(dados.email ?? "").trim();
-
-        if (!/^\d{4}$/.test(numeroTexto)) {
-            return NextResponse.json(
-                { erro: "Número da cota inválido." },
-                { status: 400 }
-            );
-        }
 
         if (
             nome.length < 2 ||
@@ -52,6 +39,60 @@ export async function POST(request: Request) {
             );
         }
 
+        // Identifica se a solicitação é individual ou em lote.
+        const compraEmLote = Array.isArray(dados.numeros);
+
+        let numeros: number[];
+
+        if (compraEmLote) {
+            if (
+                dados.numeros.length < 1 ||
+                dados.numeros.length > 1000
+            ) {
+                return NextResponse.json(
+                    { erro: "Seleção de cotas inválida." },
+                    { status: 400 }
+                );
+            }
+
+            const numerosValidos = dados.numeros.every(
+                (numero: unknown) =>
+                    (typeof numero === "number" ||
+                        (typeof numero === "string" &&
+                            /^\d{1,4}$/.test(numero))) &&
+                    Number.isInteger(Number(numero)) &&
+                    Number(numero) >= 1 &&
+                    Number(numero) <= 1000
+            );
+
+            if (!numerosValidos) {
+                return NextResponse.json(
+                    { erro: "Existe número de cota inválido." },
+                    { status: 400 }
+                );
+            }
+
+            numeros = dados.numeros.map(Number);
+
+            if (new Set(numeros).size !== numeros.length) {
+                return NextResponse.json(
+                    { erro: "Existem números repetidos na seleção." },
+                    { status: 400 }
+                );
+            }
+        } else {
+            const numeroTexto = String(dados.numero ?? "");
+
+            if (!/^\d{4}$/.test(numeroTexto)) {
+                return NextResponse.json(
+                    { erro: "Número da cota inválido." },
+                    { status: 400 }
+                );
+            }
+
+            numeros = [Number(numeroTexto)];
+        }
+
         const supabase = createClient(
             supabaseUrl,
             serviceRoleKey,
@@ -63,52 +104,83 @@ export async function POST(request: Request) {
             }
         );
 
-        // Reserva a cota e registra participante e compra.
-        const { data: compras, error: erroCompra } =
-            await supabase.rpc("criar_compra_cota", {
-                p_numero: Number(numeroTexto),
-                p_nome: nome,
-                p_telefone: telefone,
-                p_email: email,
-            });
+        let compra: any;
 
-        if (erroCompra) {
-            console.error("Erro ao registrar compra:", erroCompra);
-
-            return NextResponse.json(
-                { erro: "Não foi possível registrar a compra." },
-                { status: 500 }
+        if (compraEmLote) {
+            // Reserva todas as cotas e cria um único grupo de compra.
+            const { data, error } = await supabase.rpc(
+                "criar_compra_cotas_lote",
+                {
+                    p_numeros: numeros,
+                    p_nome: nome,
+                    p_telefone: telefone,
+                    p_email: email,
+                }
             );
-        }
 
-        const compra = Array.isArray(compras)
-            ? compras[0]
-            : compras;
+            if (error) {
+                console.error("Erro ao registrar compra em lote:", error);
+
+                return NextResponse.json(
+                    { erro: "Não foi possível registrar a compra." },
+                    { status: 500 }
+                );
+            }
+
+            compra = Array.isArray(data) ? data[0] : data;
+        } else {
+            // Mantém o fluxo antigo de compra individual.
+            const { data, error } = await supabase.rpc(
+                "criar_compra_cota",
+                {
+                    p_numero: numeros[0],
+                    p_nome: nome,
+                    p_telefone: telefone,
+                    p_email: email,
+                }
+            );
+
+            if (error) {
+                console.error("Erro ao registrar compra individual:", error);
+
+                return NextResponse.json(
+                    { erro: "Não foi possível registrar a compra." },
+                    { status: 500 }
+                );
+            }
+
+            compra = Array.isArray(data) ? data[0] : data;
+        }
 
         if (!compra?.sucesso || !compra?.compra_id) {
             return NextResponse.json(
                 {
                     erro:
                         compra?.mensagem ||
-                        "A cota não está disponível.",
+                        "Uma ou mais cotas estão indisponíveis.",
                 },
                 { status: 409 }
             );
         }
 
-        const clienteMP = new MercadoPagoConfig({
-            accessToken,
-        });
+        const quantidade = numeros.length;
+        const total = quantidade * 45;
 
+        const clienteMP = new MercadoPagoConfig({ accessToken });
         const preferencia = new Preference(clienteMP);
 
+        // Uma única preferência para todas as cotas selecionadas.
         const resultado = await preferencia.create({
             body: {
                 items: [
                     {
-                        id: numeroTexto,
-                        title: `Cota ${numeroTexto} - Um Sonho por um Sonho`,
-                        quantity: 1,
+                        id: compraEmLote
+                            ? "compra-lote"
+                            : String(numeros[0]).padStart(4, "0"),
+                        title: compraEmLote
+                            ? `${quantidade} cotas - Um Sonho por um Sonho`
+                            : `Cota ${String(numeros[0]).padStart(4, "0")} - Um Sonho por um Sonho`,
+                        quantity: quantidade,
                         unit_price: 45,
                         currency_id: "BRL",
                     },
@@ -118,7 +190,9 @@ export async function POST(request: Request) {
 
                 metadata: {
                     compra_id: compra.compra_id,
-                    numero_cota: numeroTexto,
+                    numeros_cotas: numeros,
+                    quantidade,
+                    total_centavos: quantidade * 4500,
                 },
 
                 notification_url: webhookUrl,
@@ -139,8 +213,13 @@ export async function POST(request: Request) {
             );
         }
 
+        // Salva a preferência na tabela correspondente.
+        const tabela = compraEmLote
+            ? "compras_online"
+            : "compras_cotas";
+
         const { error: erroAtualizacao } = await supabase
-            .from("compras_cotas")
+            .from(tabela)
             .update({
                 mercado_pago_preference_id: String(resultado.id),
             })
@@ -155,15 +234,13 @@ export async function POST(request: Request) {
             return NextResponse.json(
                 {
                     erro:
-                        "Checkout criado, mas não foi possível registrar a preferência. Não tente pagar novamente sem conferir a compra.",
+                        "Checkout criado, mas não foi possível registrar a preferência. Confira a compra antes de tentar novamente.",
                 },
                 { status: 500 }
             );
         }
 
-        const checkoutUrl =
-            resultado.sandbox_init_point ||
-            resultado.init_point;
+      const checkoutUrl = resultado.sandbox_init_point;
 
         if (!checkoutUrl) {
             return NextResponse.json(
@@ -178,7 +255,9 @@ export async function POST(request: Request) {
         return NextResponse.json({
             mensagem: "Compra registrada e checkout criado.",
             compraId: compra.compra_id,
-            numero: numeroTexto,
+            numeros,
+            quantidade,
+            total,
             preferenceId: resultado.id,
             checkoutUrl,
         });

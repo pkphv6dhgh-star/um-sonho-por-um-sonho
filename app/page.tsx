@@ -98,7 +98,7 @@ export default async function Home() {
           <div className="mx-auto max-w-2xl text-center">
 
             <span className="text-sm font-bold uppercase tracking-[0.18em] text-[#f51b91]">
-              Por trás da rifa
+              Por trás da campanha
             </span>
 
             <h2 className="titulo-secao mt-4 font-serif font-normal">
@@ -271,7 +271,7 @@ export default async function Home() {
               {
                 numero: "02",
                 titulo: "Faça o pagamento",
-                descricao: "Pix ou cartão de crédito. Enviamos o link no WhatsApp.",
+                descricao: "Pix ou cartão de crédito.",
               },
               {
                 numero: "03",

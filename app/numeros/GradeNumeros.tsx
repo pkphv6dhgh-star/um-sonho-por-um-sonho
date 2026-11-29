@@ -23,6 +23,7 @@ export default function GradeNumeros() {
     const [administrador, setAdministrador] = useState(false);
     const [verificandoAdministrador, setVerificandoAdministrador] = useState(true);
     const [mostrarFormulario, setMostrarFormulario] = useState(false);
+    const [mostrarDecisaoSelecao, setMostrarDecisaoSelecao] = useState(false);
     const [pagando, setPagando] = useState(false);
     const [erroPagamento, setErroPagamento] = useState("");
     const [nome, setNome] = useState("");
@@ -64,7 +65,6 @@ export default function GradeNumeros() {
             }
         }
 
-
         void carregarCotas();
 
         const intervalo = setInterval(() => {
@@ -76,6 +76,7 @@ export default function GradeNumeros() {
             clearInterval(intervalo);
         };
     }, []);
+
     useEffect(() => {
         let ativo = true;
 
@@ -96,7 +97,10 @@ export default function GradeNumeros() {
                     setAdministrador(dados.autenticado);
                 }
             } catch (erro) {
-                console.error("Erro ao verificar sessão administrativa:", erro);
+                console.error(
+                    "Erro ao verificar sessão administrativa:",
+                    erro
+                );
 
                 if (ativo) {
                     setAdministrador(false);
@@ -181,12 +185,6 @@ export default function GradeNumeros() {
             return;
         }
 
-        if (numeros.length !== 1) {
-            setErroPagamento("Selecione apenas uma cota para continuar.");
-            setPagando(false);
-            return;
-        }
-
         try {
             const resposta = await fetch("/api/mercadopago/teste", {
                 method: "POST",
@@ -194,7 +192,9 @@ export default function GradeNumeros() {
                     "Content-Type": "application/json",
                 },
                 body: JSON.stringify({
-                    numero: cotasSelecionadas[0],
+                    ...(numeros.length > 1
+                        ? { numeros }
+                        : { numero: cotasSelecionadas[0] }),
                     nome: nome.trim(),
                     telefone: telefone.trim(),
                     email: email.trim(),
@@ -252,7 +252,7 @@ export default function GradeNumeros() {
                 <button
                     type="button"
                     onClick={() => window.location.reload()}
-                    className="mt-4 rounded-lg bg-[#f7048a] px-6 py-2 text-white transition hover:bg-[]"
+                    className="mt-4 rounded-lg bg-[#f7048a] px-6 py-2 text-white transition hover:bg-[#D2006C]"
                 >
                     Tentar novamente
                 </button>
@@ -319,7 +319,6 @@ export default function GradeNumeros() {
                                 {ultimaAtualizacao || "—"}
                             </p>
 
-
                             <button
                                 type="button"
                                 disabled={carregando}
@@ -328,7 +327,6 @@ export default function GradeNumeros() {
                             >
                                 Atualizar números
                             </button>
-
                         </div>
                     </div>
 
@@ -360,47 +358,100 @@ export default function GradeNumeros() {
                                     type="button"
                                     disabled={!livre || pagando}
                                     onClick={() => {
-                                        if (administrador) {
-                                            setCotasSelecionadas((anteriores) =>
-                                                selecionada
-                                                    ? anteriores.filter(
-                                                        (numero) => numero !== cota.numero
-                                                    )
-                                                    : [...anteriores, cota.numero]
-                                            );
-                                        } else {
-                                            setCotasSelecionadas(
-                                                selecionada ? [] : [cota.numero]
-                                            );
+                                        setCotasSelecionadas((anteriores) =>
+                                            selecionada
+                                                ? anteriores.filter(
+                                                    (numero) => numero !== cota.numero
+                                                )
+                                                : [...anteriores, cota.numero]
+                                        );
+
+                                        if (!selecionada) {
+                                            setMostrarDecisaoSelecao(true);
                                         }
 
                                         setErroPagamento("");
                                     }}
                                     aria-pressed={selecionada}
                                     title={`Número ${cota.numero} — ${cota.status}`}
-                                    className={`rounded-lg border px-1 py-3 text-center text-xs font-semibold transition sm:text-sm ${selecionada
-                                        ? "border-[#D2006C] bg-[#A94F7E] text-white ring-2 ring-pink-200"
-                                        : livre
-                                            ? "border-green-200 bg-green-50 text-green-800 hover:border-green-500 hover:bg-green-100"
-                                            : cota.status === "reservada"
-                                                ? "cursor-not-allowed border-yellow-200 bg-yellow-50 text-yellow-900 opacity-70"
-                                                : "cursor-not-allowed border-blue-200 bg-blue-50 text-blue-900 opacity-70"
-                                        }`}
+                                    className={`rounded-lg border px-1 py-3 text-center text-xs font-semibold transition sm:text-sm ${
+                                        selecionada
+                                            ? "border-[#D2006C] bg-[#A94F7E] text-white ring-2 ring-pink-200"
+                                            : livre
+                                                ? "border-green-200 bg-green-50 text-green-800 hover:border-green-500 hover:bg-green-100"
+                                                : cota.status === "reservada"
+                                                    ? "cursor-not-allowed border-yellow-200 bg-yellow-50 text-yellow-900 opacity-70"
+                                                    : "cursor-not-allowed border-blue-200 bg-blue-50 text-blue-900 opacity-70"
+                                    }`}
                                 >
                                     {cota.numero}
                                 </button>
                             );
                         })}
                     </div>
-                                        {administrador && cotasSelecionadas.length > 0 && (
+
+                    {/* Janela: continuar comprando ou finalizar */}
+                    {mostrarDecisaoSelecao && cotasSelecionadas.length > 0 && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                            <div
+                                role="dialog"
+                                aria-modal="true"
+                                className="w-full max-w-md rounded-2xl border border-[#F3DCE7] bg-[#FFF8FB] p-6 shadow-2xl"
+                            >
+                                <h3 className="text-xl font-bold text-[#352832]">
+                                    Cota adicionada!
+                                </h3>
+
+                                <p className="mt-3 text-[#756570]">
+                                    Você selecionou {quantidadeSelecionada}{" "}
+                                    {quantidadeSelecionada === 1 ? "cota" : "cotas"}.
+                                </p>
+
+                                <p className="mt-1 font-semibold text-[#D2006C]">
+                                    Total:{" "}
+                                    {(totalSelecionado / 100).toLocaleString("pt-BR", {
+                                        style: "currency",
+                                        currency: "BRL",
+                                    })}
+                                </p>
+
+                                <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setMostrarDecisaoSelecao(false)}
+                                        className="rounded-xl border border-[#D2006C] px-4 py-3 font-semibold text-[#D2006C] hover:bg-[#FCEAF2]"
+                                    >
+                                        Continuar comprando
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setMostrarDecisaoSelecao(false);
+                                            setMostrarFormulario(true);
+                                        }}
+                                        className="rounded-xl bg-[#D2006C] px-4 py-3 font-semibold text-white hover:bg-[#B8005D]"
+                                    >
+                                        Finalizar seleção
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Botão inferior para finalizar a seleção */}
+                    {cotasSelecionadas.length > 0 && (
                         <div className="fixed bottom-5 left-0 z-40 w-full px-4">
                             <div className="mx-auto max-w-lg">
                                 <button
                                     type="button"
-                                    onClick={() => setMostrarFormulario(true)}
+                                    onClick={() => {
+                                        setMostrarDecisaoSelecao(false);
+                                        setMostrarFormulario(true);
+                                    }}
                                     className="w-full rounded-xl bg-[#A94F7E] px-6 py-4 font-bold text-white shadow-xl transition hover:bg-[#D2006C]"
                                 >
-                                    Continuar — {quantidadeSelecionada}{" "}
+                                    Finalizar — {quantidadeSelecionada}{" "}
                                     {quantidadeSelecionada === 1 ? "cota" : "cotas"} —{" "}
                                     {(totalSelecionado / 100).toLocaleString("pt-BR", {
                                         style: "currency",
@@ -411,7 +462,8 @@ export default function GradeNumeros() {
                         </div>
                     )}
 
-                    {cotasSelecionadas.length > 0 && (!administrador || mostrarFormulario) && (
+                    {/* Formulário de finalização */}
+                    {cotasSelecionadas.length > 0 && mostrarFormulario && (
                         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
                             <div
                                 role="dialog"
@@ -430,12 +482,7 @@ export default function GradeNumeros() {
                                     <button
                                         type="button"
                                         onClick={() => {
-                                            if (administrador) {
-                                                setMostrarFormulario(false);
-                                            } else {
-                                                setCotasSelecionadas([]);
-                                            }
-
+                                            setMostrarFormulario(false);
                                             setErroPagamento("");
                                         }}
                                         disabled={pagando}
@@ -447,7 +494,9 @@ export default function GradeNumeros() {
 
                                 <div className="mt-5 rounded-xl border border-[#F3DCE7] bg-white p-4">
                                     <p className="text-sm text-[#756570]">
-                                        {administrador ? "Cotas selecionadas" : "Cota selecionada"}
+                                        {quantidadeSelecionada === 1
+                                            ? "Cota selecionada"
+                                            : "Cotas selecionadas"}
                                     </p>
 
                                     <p className="mt-1 text-2xl font-bold text-[#D2006C]">
@@ -457,7 +506,8 @@ export default function GradeNumeros() {
                                     </p>
 
                                     <p className="mt-2 text-[#352832]">
-                                        Quantidade: <strong>{quantidadeSelecionada}</strong>
+                                        Quantidade:{" "}
+                                        <strong>{quantidadeSelecionada}</strong>
                                     </p>
 
                                     <p className="mt-1 text-[#352832]">
@@ -532,14 +582,15 @@ export default function GradeNumeros() {
                                         cotasSelecionadas.length === 0 ||
                                         cotasSelecionadas.some(
                                             (numero) =>
-                                                cotas.find((cota) => cota.numero === numero)?.status !== "livre"
+                                                cotas.find(
+                                                    (cota) => cota.numero === numero
+                                                )?.status !== "livre"
                                         ) ||
                                         pagando ||
                                         !nome.trim() ||
                                         !telefone.trim() ||
                                         !email.trim()
                                     }
-
                                     className="mt-6 w-full rounded-lg bg-[#A94F7E] px-5 py-3 font-semibold text-white transition hover:bg-[#D2006C] disabled:cursor-not-allowed disabled:bg-gray-400"
                                 >
                                     {pagando
@@ -549,10 +600,11 @@ export default function GradeNumeros() {
                                                 style: "currency",
                                                 currency: "BRL",
                                             })}`
-                                            : "Continuar para pagamento — R$ 45,00"}
+                                            : `Continuar para pagamento — ${(totalSelecionado / 100).toLocaleString("pt-BR", {
+                                                style: "currency",
+                                                currency: "BRL",
+                                            })}`}
                                 </button>
-
-
                             </div>
                         </div>
                     )}
@@ -566,18 +618,13 @@ export default function GradeNumeros() {
             </div>
 
             <section className="rodape mt-10 w-full">
-
-                {/* RODAPÉ */}
-                <footer className="w-full bg-[#fdf9f7] px-5 py-8 text-center text-sm ">
+                <footer className="w-full bg-[#fdf9f7] px-5 py-8 text-center text-sm">
                     <p className="font-serif text-xl font-bold text-[#f51b91]">
                         Um Sonho por um Sonho
                     </p>
                 </footer>
-
             </section>
         </section>
-
-
     );
 }
 

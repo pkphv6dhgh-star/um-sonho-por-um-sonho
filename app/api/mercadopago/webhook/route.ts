@@ -79,7 +79,6 @@ export async function POST(request: Request) {
         console.log("[WEBHOOK] Tipo recebido:", tipo);
 
         if (tipo !== "payment") {
-            console.log("[WEBHOOK] Evento ignorado.");
             return NextResponse.json({ recebido: true });
         }
 
@@ -90,11 +89,7 @@ export async function POST(request: Request) {
             ""
         );
 
-        console.log("[WEBHOOK] ID do pagamento:", paymentId);
-
         if (!/^\d+$/.test(paymentId)) {
-            console.error("[WEBHOOK] ID inválido.");
-
             return NextResponse.json(
                 { erro: "Identificador de pagamento inválido." },
                 { status: 400 }
@@ -107,16 +102,14 @@ export async function POST(request: Request) {
             webhookSecret
         );
 
-        console.log("[WEBHOOK] Assinatura válida:", assinaturaValida);
-
         if (!assinaturaValida) {
+            console.error("[WEBHOOK] Assinatura inválida.");
+
             return NextResponse.json(
                 { erro: "Assinatura inválida." },
                 { status: 401 }
             );
         }
-
-        console.log("[WEBHOOK] Consultando pagamento no Mercado Pago.");
 
         const clienteMP = new MercadoPagoConfig({ accessToken });
         const pagamentos = new Payment(clienteMP);
@@ -126,10 +119,7 @@ export async function POST(request: Request) {
         try {
             pagamento = await pagamentos.get({ id: paymentId });
         } catch (erro) {
-            console.error(
-                "[WEBHOOK] Falha ao consultar pagamento no Mercado Pago:",
-                erro
-            );
+            console.error("[WEBHOOK] Falha ao consultar pagamento:", erro);
 
             return NextResponse.json(
                 { erro: "Pagamento não encontrado ou indisponível na API." },
@@ -137,7 +127,7 @@ export async function POST(request: Request) {
             );
         }
 
-        console.log("[WEBHOOK] Status do pagamento:", pagamento.status);
+        console.log("[WEBHOOK] Status:", pagamento.status);
 
         if (pagamento.status !== "approved") {
             return NextResponse.json({
@@ -148,13 +138,9 @@ export async function POST(request: Request) {
 
         const compraId = String(pagamento.external_reference ?? "");
 
-        console.log("[WEBHOOK] Referência da compra:", compraId);
-
         if (
             !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(compraId)
         ) {
-            console.error("[WEBHOOK] Referência de compra inválida.");
-
             return NextResponse.json(
                 { erro: "Referência de compra inválida." },
                 { status: 400 }
@@ -164,11 +150,7 @@ export async function POST(request: Request) {
         const valor = Number(pagamento.transaction_amount);
         const moeda = pagamento.currency_id;
 
-        console.log("[WEBHOOK] Valor:", valor, "Moeda:", moeda);
-
-        if (valor !== 45 || moeda !== "BRL") {
-            console.error("[WEBHOOK] Valor ou moeda divergente.");
-
+        if (!Number.isFinite(valor) || moeda !== "BRL") {
             return NextResponse.json(
                 { erro: "Valor ou moeda do pagamento inválidos." },
                 { status: 409 }
@@ -186,7 +168,67 @@ export async function POST(request: Request) {
             }
         );
 
-        console.log("[WEBHOOK] Consultando compra no Supabase.");
+        console.log("[WEBHOOK] Verificando compra agrupada.");
+
+        // Primeiro, procurar uma compra agrupada.
+        const { data: compraLote, error: erroLote } = await supabase
+            .from("compras_online")
+            .select("id, status_pagamento, total_centavos")
+            .eq("id", compraId)
+            .maybeSingle();
+
+        if (erroLote) {
+            console.error("[WEBHOOK] Erro ao consultar grupo:", erroLote);
+
+            return NextResponse.json(
+                { erro: "Não foi possível consultar a compra agrupada." },
+                { status: 500 }
+            );
+        }
+
+        if (compraLote) {
+            console.log(
+                "[WEBHOOK] Compra agrupada encontrada:",
+                compraLote.id
+            );
+
+            const { data: resultado, error: erroConfirmacao } =
+                await supabase.rpc("confirmar_pagamento_cotas_lote", {
+                    p_compra_id: compraLote.id,
+                    p_payment_id: paymentId,
+                    p_valor: valor,
+                    p_moeda: moeda,
+                });
+
+            if (erroConfirmacao) {
+                console.error(
+                    "[WEBHOOK] Erro na confirmação agrupada:",
+                    erroConfirmacao
+                );
+
+                return NextResponse.json(
+                    { erro: "Falha na confirmação da compra agrupada." },
+                    { status: 500 }
+                );
+            }
+
+            console.log(
+                "[WEBHOOK] Compra agrupada confirmada:",
+                resultado
+            );
+
+            return NextResponse.json({
+                recebido: true,
+                mensagem: resultado?.ja_processado
+                    ? "Pagamento agrupado já confirmado anteriormente."
+                    : "Pagamento confirmado e todas as cotas atualizadas.",
+                quantidade: resultado?.quantidade,
+                total_centavos: resultado?.total_centavos,
+            });
+        }
+
+        // Se não existe grupo, manter o fluxo individual.
+        console.log("[WEBHOOK] Procurando compra individual.");
 
         const { data: compra, error: erroConsulta } = await supabase
             .from("compras_cotas")
@@ -195,7 +237,7 @@ export async function POST(request: Request) {
             .maybeSingle();
 
         if (erroConsulta) {
-            console.error("[WEBHOOK] Erro na consulta:", erroConsulta);
+            console.error("[WEBHOOK] Erro na consulta individual:", erroConsulta);
 
             return NextResponse.json(
                 { erro: "Não foi possível consultar a compra." },
@@ -212,14 +254,17 @@ export async function POST(request: Request) {
             );
         }
 
-        console.log(
-            "[WEBHOOK] Compra encontrada. Cota:",
-            compra.numero_cota,
-            "Status:",
-            compra.status_pagamento
-        );
+        if (valor !== 45) {
+            return NextResponse.json(
+                { erro: "Valor do pagamento individual inválido." },
+                { status: 409 }
+            );
+        }
 
-        console.log("[WEBHOOK] Chamando função SQL.");
+        console.log(
+            "[WEBHOOK] Compra individual encontrada. Cota:",
+            compra.numero_cota
+        );
 
         const { data: resultado, error: erroConfirmacao } =
             await supabase.rpc("confirmar_pagamento_cota", {
@@ -230,15 +275,18 @@ export async function POST(request: Request) {
             });
 
         if (erroConfirmacao) {
-            console.error("[WEBHOOK] Erro na função SQL:", erroConfirmacao);
+            console.error(
+                "[WEBHOOK] Erro na confirmação individual:",
+                erroConfirmacao
+            );
 
             return NextResponse.json(
-                { erro: "Falha na confirmação da compra." },
+                { erro: "Falha na confirmação da compra individual." },
                 { status: 500 }
             );
         }
 
-        console.log("[WEBHOOK] Confirmação concluída:", resultado);
+        console.log("[WEBHOOK] Compra individual confirmada:", resultado);
 
         return NextResponse.json({
             recebido: true,
