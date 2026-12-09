@@ -1,11 +1,11 @@
 
 import { NextResponse } from "next/server";
 import { verificarSessaoAdmin } from "@/lib/admin-session";
-import { supabaseAdmin } from "@/lib/supabase-admin";
+import { pool } from "@/lib/db";
 
 export async function POST(request: Request) {
   try {
-    // 1. Verificar a sessão administrativa.
+    // 1. Verificar a sessão administrativa
     const sessaoValida = await verificarSessaoAdmin();
 
     if (!sessaoValida) {
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // 2. Verificar a origem da requisição.
+    // 2. Verificar a origem da requisição
     const origem = request.headers.get("origin");
     const origemEsperada = new URL(request.url).origin;
 
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // 3. Verificar o tipo de conteúdo.
+    // 3. Verificar o tipo de conteúdo
     if (!request.headers.get("content-type")?.includes("application/json")) {
       return NextResponse.json(
         { erro: "Formato de requisição inválido." },
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // 4. Ler e validar os dados.
+    // 4. Ler e validar os dados
     const dados = await request.json();
 
     const nome = typeof dados.nome === "string" ? dados.nome.trim() : "";
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // 5. Obter a identificação do administrador no servidor.
+    // 5. Identificação do administrador
     const administrador = process.env.ADMIN_USER;
 
     if (!administrador) {
@@ -95,43 +95,116 @@ export async function POST(request: Request) {
       );
     }
 
-    // 6. Registrar a venda presencial no Supabase.
-    const { data, error } = await supabaseAdmin.rpc(
-      "registrar_venda_presencial",
-      {
-        p_nome: nome,
-        p_telefone: telefone,
-        p_email: email,
-        p_numeros: numeros,
-        p_registrado_por: administrador,
-      }
-    );
+    // 6. Iniciar transação PostgreSQL
+    const client = await pool.connect();
 
-    if (error) {
-      console.error("Erro ao registrar venda presencial:", error);
+    try {
+      await client.query("BEGIN");
 
-      const mensagem = error.message || "";
+      // Bloqueia as cotas selecionadas durante a transação
+      const resultadoCotas = await client.query<{
+        numero: number;
+        status: string;
+      }>(
+        `
+          SELECT numero, status
+          FROM public.raffle_numbers
+          WHERE numero = ANY($1::integer[])
+          ORDER BY numero
+          FOR UPDATE
+        `,
+        [numeros]
+      );
 
-      if (
-        mensagem.includes("não estão disponíveis") ||
-        mensagem.includes("não foram encontradas")
-      ) {
+      // Verifica se todas as cotas existem e estão livres
+      const cotasDisponiveis =
+        resultadoCotas.rows.length === numeros.length &&
+        resultadoCotas.rows.every((cota) => cota.status === "livre");
+
+      if (!cotasDisponiveis) {
+        await client.query("ROLLBACK");
+
         return NextResponse.json(
-          { erro: mensagem },
+          { erro: "Uma ou mais cotas não estão disponíveis." },
           { status: 409 }
         );
       }
 
-      return NextResponse.json(
-        { erro: "Não foi possível registrar a venda presencial." },
-        { status: 400 }
+      // 7. Cadastrar participante
+      const resultadoParticipante = await client.query<{
+        id: string;
+      }>(
+        `
+          INSERT INTO public.participantes (
+            nome,
+            telefone,
+            email
+          )
+          VALUES ($1, $2, $3)
+          RETURNING id
+        `,
+        [nome, telefone, email]
       );
-    }
 
-    return NextResponse.json({
-      sucesso: true,
-      resultado: data,
-    });
+      const participanteId = resultadoParticipante.rows[0].id;
+
+      // 8. Registrar todas as cotas como vendas presenciais pagas
+      await client.query(
+        `
+          INSERT INTO public.compras_cotas (
+            participante_id,
+            numero_cota,
+            status_pagamento,
+            origem_venda,
+            metodo_pagamento,
+            valor_centavos,
+            registrado_por
+          )
+          SELECT
+            $1,
+            numero,
+            'pago',
+            'presencial',
+            'dinheiro',
+            4500,
+            $3
+          FROM unnest($2::integer[]) AS numero
+        `,
+        [participanteId, numeros, administrador]
+      );
+
+      // 9. Atualizar situação das cotas
+      await client.query(
+        `
+          UPDATE public.raffle_numbers
+          SET
+            status = 'paga',
+            reservado_ate = NULL,
+            reserva_expira_em = NULL,
+            updated_at = NOW()
+          WHERE numero = ANY($1::integer[])
+        `,
+        [numeros]
+      );
+
+      // 10. Confirmar a transação
+      await client.query("COMMIT");
+
+      return NextResponse.json({
+        sucesso: true,
+        resultado: {
+          participante_id: participanteId,
+          numeros,
+          quantidade: numeros.length,
+          valor_total_centavos: numeros.length * 4500,
+        },
+      });
+    } catch (erro) {
+      await client.query("ROLLBACK");
+      throw erro;
+    } finally {
+      client.release();
+    }
   } catch (erro) {
     console.error("Erro na rota de vendas presenciais:", erro);
 

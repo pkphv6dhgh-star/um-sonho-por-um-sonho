@@ -1,13 +1,13 @@
 
 import { NextResponse, connection } from "next/server";
 import { verificarSessaoAdmin } from "@/lib/admin-session";
-import { supabaseAdmin } from "@/lib/supabase-admin";
+import { pool } from "@/lib/db";
 
 export async function GET() {
   await connection();
 
   try {
-    // Verifica se o administrador está autenticado
+    // Verifica se o administrador está autenticado.
     const autenticado = await verificarSessaoAdmin();
 
     if (!autenticado) {
@@ -17,83 +17,65 @@ export async function GET() {
       );
     }
 
-    // Busca somente compras pagas
-    const { data: compras, error: erroCompras } = await supabaseAdmin
-      .from("compras_cotas")
-      .select(`
-        id,
-        participante_id,
-        numero_cota,
-        valor_centavos,
-        origem_venda,
-        metodo_pagamento,
-        criado_em
-      `)
-      .eq("status_pagamento", "pago")
-      .order("criado_em", { ascending: false });
+    // Busca somente compras pagas.
+    const resultado = await pool.query<{
+      id: string;
+      participante_id: string;
+      numero_cota: number;
+      valor_centavos: number;
+      origem_venda: string;
+      metodo_pagamento: string;
+      criado_em: Date;
+      nome: string;
+      telefone: string;
+      email: string;
+    }>(`
+      SELECT
+        cc.id,
+        cc.participante_id,
+        cc.numero_cota,
+        cc.valor_centavos,
+        cc.origem_venda,
+        cc.metodo_pagamento,
+        cc.criado_em,
+        p.nome,
+        p.telefone,
+        p.email
+      FROM public.compras_cotas AS cc
+      INNER JOIN public.participantes AS p
+        ON p.id = cc.participante_id
+      WHERE cc.status_pagamento = 'pago'
+      ORDER BY cc.criado_em DESC
+    `);
 
-    if (erroCompras) {
-      console.error("Erro ao consultar compras:", erroCompras);
+    const compras = resultado.rows;
 
-      return NextResponse.json(
-        { erro: "Não foi possível consultar as compras." },
-        { status: 500 }
-      );
-    }
-
-    if (!compras || compras.length === 0) {
-      return NextResponse.json(
-        {
-          compradores: [],
-          totalCompradores: 0,
-          totalCotas: 0,
-          valorTotalCentavos: 0,
-        },
-        {
-          headers: {
-            "Cache-Control": "no-store",
-          },
-        }
-      );
-    }
-
-    // Identifica os participantes das compras
-    const participantesIds = [
-      ...new Set(compras.map((compra) => compra.participante_id)),
-    ];
-
-    // Busca os dados dos participantes
-    const { data: participantes, error: erroParticipantes } =
-      await supabaseAdmin
-        .from("participantes")
-        .select("id, nome, telefone, email")
-        .in("id", participantesIds);
-
-    if (erroParticipantes) {
-      console.error("Erro ao consultar participantes:", erroParticipantes);
-
-      return NextResponse.json(
-        { erro: "Não foi possível consultar os participantes." },
-        { status: 500 }
-      );
-    }
-
-    // Agrupa as compras por participante
-    const compradoresMap = new Map();
+    // Agrupa as compras pagas por participante.
+    const compradoresMap = new Map<
+      string,
+      {
+        id: string;
+        nome: string;
+        telefone: string;
+        email: string;
+        numeros: number[];
+        quantidadeCotas: number;
+        valorTotalCentavos: number;
+        compras: {
+          origem: string;
+          metodoPagamento: string;
+          data: Date;
+        }[];
+      }
+    >();
 
     for (const compra of compras) {
-      const participante = participantes?.find(
-        (p) => p.id === compra.participante_id
-      );
-
-      if (!participante) continue;
-
-      if (!compradoresMap.has(participante.id)) {
-        compradoresMap.set(participante.id, {
-          id: participante.id,
-          nome: participante.nome,
-          telefone: participante.telefone,
-          email: participante.email,
+      if (!compradoresMap.has(compra.participante_id)) {
+        compradoresMap.set(compra.participante_id, {
+          id: compra.participante_id,
+          nome: compra.nome,
+          telefone: compra.telefone,
+          email: compra.email,
           numeros: [],
           quantidadeCotas: 0,
           valorTotalCentavos: 0,
@@ -101,7 +83,7 @@ export async function GET() {
         });
       }
 
-      const comprador = compradoresMap.get(participante.id);
+      const comprador = compradoresMap.get(compra.participante_id)!;
 
       comprador.numeros.push(compra.numero_cota);
       comprador.quantidadeCotas += 1;
@@ -126,12 +108,60 @@ export async function GET() {
       0
     );
 
+    // Busca separadamente os pagamentos que precisam de análise.
+    const resultadoRevisao = await pool.query<{
+      id: string;
+      numero_cota: number;
+      valor_centavos: number;
+      criado_em: Date;
+      nome: string;
+      telefone: string;
+      email: string;
+      grupo_compra_id: string | null;
+      mercado_pago_payment_id: string | null;
+    }>(`
+      SELECT
+        cc.id,
+        cc.numero_cota,
+        cc.valor_centavos,
+        cc.criado_em,
+        p.nome,
+        p.telefone,
+        p.email,
+        cc.grupo_compra_id,
+        COALESCE(
+          cc.mercado_pago_payment_id,
+          co.mercado_pago_payment_id
+        ) AS mercado_pago_payment_id
+      FROM public.compras_cotas AS cc
+      INNER JOIN public.participantes AS p
+        ON p.id = cc.participante_id
+      LEFT JOIN public.compras_online AS co
+        ON co.id = cc.grupo_compra_id
+      WHERE cc.status_pagamento = 'revisao'
+      ORDER BY cc.criado_em DESC
+    `);
+
+    const pagamentosEmRevisao = resultadoRevisao.rows.map((compra) => ({
+      id: compra.id,
+      numero: compra.numero_cota,
+      valorCentavos: compra.valor_centavos,
+      data: compra.criado_em,
+      nome: compra.nome,
+      telefone: compra.telefone,
+      email: compra.email,
+      grupoCompraId: compra.grupo_compra_id,
+      pagamentoId: compra.mercado_pago_payment_id,
+    }));
+
     return NextResponse.json(
       {
         compradores,
         totalCompradores: compradores.length,
         totalCotas,
         valorTotalCentavos,
+        pagamentosEmRevisao,
+        totalPagamentosEmRevisao: pagamentosEmRevisao.length,
       },
       {
         headers: {

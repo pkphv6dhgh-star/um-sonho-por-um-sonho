@@ -18,11 +18,25 @@ type Comprador = {
   }[];
 };
 
+type PagamentoEmRevisao = {
+  id: string;
+  numero: number;
+  valorCentavos: number;
+  data: string;
+  nome: string;
+  telefone: string;
+  email: string;
+  grupoCompraId: string | null;
+  pagamentoId: string | null;
+};
+
 type ResultadoCompras = {
   compradores: Comprador[];
   totalCompradores: number;
   totalCotas: number;
   valorTotalCentavos: number;
+  pagamentosEmRevisao: PagamentoEmRevisao[];
+  totalPagamentosEmRevisao: number;
   erro?: string;
 };
 
@@ -37,6 +51,10 @@ export default function ConsultarCompras() {
       style: "currency",
       currency: "BRL",
     });
+  }
+
+  function formatarData(data: string) {
+    return new Date(data).toLocaleString("pt-BR");
   }
 
   async function carregarCompras() {
@@ -74,7 +92,6 @@ export default function ConsultarCompras() {
     }
 
     setAberto(true);
-
     await carregarCompras();
   }
 
@@ -126,18 +143,14 @@ export default function ConsultarCompras() {
             <>
               <div className="mb-6 grid gap-4 sm:grid-cols-3">
                 <div className="rounded-xl bg-[#FFF4F8] p-5">
-                  <p className="text-sm text-[#756570]">
-                    Compradores
-                  </p>
+                  <p className="text-sm text-[#756570]">Compradores</p>
                   <p className="mt-2 text-2xl font-bold text-[#A94F7E]">
                     {resultado.totalCompradores}
                   </p>
                 </div>
 
                 <div className="rounded-xl bg-[#FFF4F8] p-5">
-                  <p className="text-sm text-[#756570]">
-                    Cotas vendidas
-                  </p>
+                  <p className="text-sm text-[#756570]">Cotas vendidas</p>
                   <p className="mt-2 text-2xl font-bold text-[#A94F7E]">
                     {resultado.totalCotas}
                   </p>
@@ -182,9 +195,7 @@ export default function ConsultarCompras() {
                         <div className="sm:text-right">
                           <p className="text-sm text-[#756570]">
                             {comprador.quantidadeCotas}{" "}
-                            {comprador.quantidadeCotas === 1
-                              ? "cota"
-                              : "cotas"}
+                            {comprador.quantidadeCotas === 1 ? "cota" : "cotas"}
                           </p>
 
                           <p className="mt-1 text-xl font-bold text-[#A94F7E]">
@@ -215,6 +226,96 @@ export default function ConsultarCompras() {
                   ))}
                 </div>
               )}
+
+              {/* Pagamentos que precisam de análise */}
+              <div className="mt-8 border-t border-[#F3DCE7] pt-6">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h3 className="text-lg font-semibold text-amber-700">
+                      Pagamentos em revisão
+                    </h3>
+                    <p className="mt-1 text-sm text-[#756570]">
+                      Pagamentos aprovados que precisam de conferência.
+                    </p>
+                  </div>
+
+                  <span className="w-fit rounded-lg bg-amber-50 px-3 py-2 text-sm font-bold text-amber-700">
+                    {resultado.totalPagamentosEmRevisao ?? 0} em revisão
+                  </span>
+                </div>
+
+                {!resultado.pagamentosEmRevisao ||
+                resultado.pagamentosEmRevisao.length === 0 ? (
+                  <p className="mt-4 rounded-xl bg-[#FFF8FB] p-5 text-center text-[#756570]">
+                    Nenhum pagamento aguardando revisão.
+                  </p>
+                ) : (
+                  <div className="mt-4 space-y-4">
+                    {resultado.pagamentosEmRevisao.map((pagamento) => (
+                      <article
+                        key={pagamento.id}
+                        className="rounded-xl border border-amber-200 bg-amber-50/40 p-5"
+                      >
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div>
+                            <span className="inline-block rounded-md bg-amber-100 px-2 py-1 text-xs font-bold text-amber-800">
+                              AGUARDANDO CONFERÊNCIA
+                            </span>
+
+                            <h4 className="mt-3 font-semibold text-[#352832]">
+                              {pagamento.nome}
+                            </h4>
+
+                            <p className="mt-1 text-sm text-[#756570]">
+                              {pagamento.telefone}
+                            </p>
+
+                            <p className="text-sm text-[#756570]">
+                              {pagamento.email}
+                            </p>
+                          </div>
+
+                          <div className="sm:text-right">
+                            <p className="text-sm text-[#756570]">
+                              Cota
+                            </p>
+                            <p className="text-xl font-bold text-amber-700">
+                              {String(pagamento.numero).padStart(4, "0")}
+                            </p>
+                            <p className="mt-1 font-semibold text-[#352832]">
+                              {formatarValor(pagamento.valorCentavos)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-4 space-y-1 border-t border-amber-200 pt-3 text-xs text-[#756570]">
+                          <p>
+                            Data: {formatarData(pagamento.data)}
+                          </p>
+
+                          <p>
+                            Tipo:{" "}
+                            {pagamento.grupoCompraId
+                              ? "Compra agrupada"
+                              : "Compra individual"}
+                          </p>
+
+                          <p className="break-all">
+                            ID do pagamento:{" "}
+                            {pagamento.pagamentoId || "Não informado"}
+                          </p>
+
+                          {pagamento.grupoCompraId && (
+                            <p className="break-all">
+                              ID do grupo: {pagamento.grupoCompraId}
+                            </p>
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"

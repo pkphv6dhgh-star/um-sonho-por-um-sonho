@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 
 interface ResultadoVenda {
     sucesso: boolean;
@@ -11,51 +11,101 @@ interface ResultadoVenda {
     total_centavos: number;
 }
 
-export default function RegistrarVendas() {
-    const [nome, setNome] = useState("");
-    const [telefone, setTelefone] = useState("");
-    const [email, setEmail] = useState("");
-    const [numerosTexto, setNumerosTexto] = useState("");
+interface DadosVendaInicial {
+    nome: string;
+    telefone: string;
+    email: string;
+    numeros: number[];
+}
 
-    const [dadosRecebidos, setDadosRecebidos] = useState(false);
+const CHAVE_STORAGE = "um-sonho-admin-venda";
+
+function assinarArmazenamento(callback: () => void) {
+    window.addEventListener("storage", callback);
+
+    return () => {
+        window.removeEventListener("storage", callback);
+    };
+}
+
+function obterDadosArmazenados() {
+    return sessionStorage.getItem(CHAVE_STORAGE);
+}
+
+function obterDadosServidor() {
+    return null;
+}
+
+function validarDadosVenda(valor: string | null): DadosVendaInicial | null {
+    if (!valor) return null;
+
+    try {
+        const dados: unknown = JSON.parse(valor);
+
+        if (typeof dados !== "object" || dados === null) {
+            return null;
+        }
+
+        const registro = dados as Record<string, unknown>;
+
+        if (
+            typeof registro.nome !== "string" ||
+            typeof registro.telefone !== "string" ||
+            typeof registro.email !== "string" ||
+            !Array.isArray(registro.numeros) ||
+            registro.numeros.length === 0 ||
+            !registro.numeros.every(
+                (numero) =>
+                    typeof numero === "number" &&
+                    Number.isInteger(numero) &&
+                    numero >= 1 &&
+                    numero <= 9999
+            )
+        ) {
+            return null;
+        }
+
+        return {
+            nome: registro.nome,
+            telefone: registro.telefone,
+            email: registro.email,
+            numeros: registro.numeros as number[],
+        };
+    } catch {
+        return null;
+    }
+}
+
+export default function RegistrarVendas() {
+    const dadosSalvos = useSyncExternalStore(
+        assinarArmazenamento,
+        obterDadosArmazenados,
+        obterDadosServidor
+    );
+
+    const dados = validarDadosVenda(dadosSalvos);
+
+    if (!dados) {
+        return null;
+    }
+
+    return <FormularioVenda key={dadosSalvos} dados={dados} />;
+}
+
+function FormularioVenda({ dados }: { dados: DadosVendaInicial }) {
+    const [nome, setNome] = useState(dados.nome);
+    const [telefone, setTelefone] = useState(dados.telefone);
+    const [email, setEmail] = useState(dados.email);
+
+    const [numerosTexto, setNumerosTexto] = useState(
+        dados.numeros
+            .map((numero) => String(numero).padStart(4, "0"))
+            .join(", ")
+    );
+
     const [carregando, setCarregando] = useState(false);
     const [erro, setErro] = useState("");
     const [resultado, setResultado] = useState<ResultadoVenda | null>(null);
-
-    useEffect(() => {
-        const dadosSalvos = sessionStorage.getItem("um-sonho-admin-venda");
-
-        if (!dadosSalvos) return;
-
-        try {
-            const dados = JSON.parse(dadosSalvos);
-
-            if (
-                !dados.nome ||
-                !dados.telefone ||
-                !dados.email ||
-                !Array.isArray(dados.numeros) ||
-                dados.numeros.length === 0
-            ) {
-                return;
-            }
-
-            setNome(dados.nome);
-            setTelefone(dados.telefone);
-            setEmail(dados.email);
-
-            setNumerosTexto(
-                dados.numeros
-                    .map((numero: number) => String(numero).padStart(4, "0"))
-                    .join(", ")
-            );
-
-            setDadosRecebidos(true);
-
-        } catch {
-            sessionStorage.removeItem("um-sonho-admin-venda");
-        }
-    }, []);
 
     async function registrarVenda(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -69,7 +119,9 @@ export default function RegistrarVendas() {
             partes.length === 0 ||
             partes.some((parte) => !/^\s*\d{1,4}\s*$/.test(parte))
         ) {
-            setErro("Informe os números separados por vírgula. Exemplo: 0001, 0002.");
+            setErro(
+                "Informe os números separados por vírgula. Exemplo: 0001, 0002."
+            );
             return;
         }
 
@@ -96,29 +148,28 @@ export default function RegistrarVendas() {
                 }),
             });
 
-            const dados = await resposta.json();
+            const dadosResposta = await resposta.json();
 
             if (!resposta.ok) {
-                setErro(dados.erro || "Não foi possível registrar a venda.");
+                setErro(
+                    dadosResposta.erro ||
+                        "Não foi possível registrar a venda."
+                );
                 return;
             }
 
-            setResultado(dados.resultado);
+            setResultado(dadosResposta.resultado);
 
-            // Remove os dados utilizados no registro.
-            sessionStorage.removeItem("um-sonho-admin-venda");
+            sessionStorage.removeItem(CHAVE_STORAGE);
 
-            // Limpa os campos.
             setNome("");
             setTelefone("");
             setEmail("");
             setNumerosTexto("");
 
-            // Atualiza a página após 3 segundos.
             setTimeout(() => {
                 window.location.reload();
             }, 3000);
-
         } catch {
             setErro("Não foi possível conectar ao servidor.");
         } finally {
@@ -132,14 +183,8 @@ export default function RegistrarVendas() {
             currency: "BRL",
         }).format(centavos / 100);
 
-    // Mantém o formulário oculto enquanto não recebe dados.
-    if (!dadosRecebidos) {
-        return null;
-    }
-
     return (
         <section className="mt-8 rounded-2xl border border-[#F3DCE7] bg-white p-6 shadow-sm">
-
             <div className="mb-6">
                 <h2 className="font-serif text-2xl font-bold text-[#A94F7E]">
                     Registrar venda presencial
@@ -151,7 +196,6 @@ export default function RegistrarVendas() {
             </div>
 
             <form onSubmit={registrarVenda} className="space-y-5">
-
                 <div>
                     <label className="mb-2 block text-sm font-medium text-[#352832]">
                         Nome completo
@@ -169,7 +213,6 @@ export default function RegistrarVendas() {
                 </div>
 
                 <div className="grid gap-5 sm:grid-cols-2">
-
                     <div>
                         <label className="mb-2 block text-sm font-medium text-[#352832]">
                             Telefone
@@ -201,7 +244,6 @@ export default function RegistrarVendas() {
                             className="w-full rounded-xl border border-[#E8D6DF] px-4 py-3 text-sm outline-none focus:border-[#A94F7E]"
                         />
                     </div>
-
                 </div>
 
                 <div>
@@ -231,7 +273,6 @@ export default function RegistrarVendas() {
 
                 {resultado && (
                     <div className="rounded-xl border border-green-200 bg-green-50 p-5">
-
                         <h3 className="font-semibold text-green-800">
                             Venda demonstrativa registrada!
                         </h3>
@@ -243,7 +284,9 @@ export default function RegistrarVendas() {
                         <p className="mt-1 text-sm text-green-800">
                             Números:{" "}
                             {resultado.numeros
-                                .map((numero) => String(numero).padStart(4, "0"))
+                                .map((numero) =>
+                                    String(numero).padStart(4, "0")
+                                )
                                 .join(", ")}
                         </p>
 
@@ -254,7 +297,6 @@ export default function RegistrarVendas() {
                         <p className="mt-2 text-xs text-green-700">
                             Atualizando a página...
                         </p>
-
                     </div>
                 )}
 
@@ -265,7 +307,6 @@ export default function RegistrarVendas() {
                 >
                     {carregando ? "Registrando..." : "Registrar venda"}
                 </button>
-
             </form>
         </section>
     );

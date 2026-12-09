@@ -1,27 +1,19 @@
 
 import { NextResponse, connection } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { pool } from "@/lib/db";
 
 export async function GET() {
     await connection();
 
     try {
-        // Consulta as cotas. A expiração é realizada pelo Supabase Cron.
-        const { data, error } = await supabase
-            .from("raffle_numbers")
-            .select("numero, status")
-            .order("numero", { ascending: true });
+        const resultado = await pool.query<{
+            numero: number;
+            status: string;
+        }>(
+            "SELECT numero, status FROM public.raffle_numbers ORDER BY numero ASC"
+        );
 
-        if (error) {
-            console.error("Erro ao consultar cotas:", error);
-
-            return NextResponse.json(
-                { mensagem: "Não foi possível consultar as cotas." },
-                { status: 500 }
-            );
-        }
-
-        const cotas = (data ?? []).map((cota) => ({
+        const cotas = resultado.rows.map((cota) => ({
             ...cota,
             numero: String(cota.numero).padStart(4, "0"),
         }));
@@ -47,10 +39,10 @@ export async function GET() {
             }
         );
     } catch (erro) {
-        console.error("Erro inesperado na API de cotas:", erro);
+        console.error("Erro ao consultar cotas no PostgreSQL:", erro);
 
         return NextResponse.json(
-            { mensagem: "Erro interno ao consultar cotas." },
+            { mensagem: "Não foi possível consultar as cotas." },
             { status: 500 }
         );
     }

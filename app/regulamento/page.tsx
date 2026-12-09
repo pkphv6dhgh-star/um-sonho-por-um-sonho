@@ -37,7 +37,7 @@ export default function Regulamento() {
             className="mb-4 text-xl font-[arial]"
 
           >
-            1. Sobre a rifa
+            1. Sobre a campanha
           </h2>
 
           <p className="leading-relaxed text-gray-700">
@@ -56,10 +56,17 @@ export default function Regulamento() {
           </h2>
 
           <p className="leading-relaxed text-gray-700">
-            1 (uma) motocicleta Yamaha DT 200, ano 1991, tipo rua/clássica,
-            reformada conforme padrão original (mais de R$ 25.000,00 investidos em peças e mão de obra).
-            A motocicleta encontra-se com
-            a documentação em dia, sem pendências, apta à transferência para o ganhador.
+            **PRÊMIO: R$ 10.000,00 EM DINHEIRO OU 1 (UMA) MOTOCICLETA YAMAHA DT 200, ANO 1991.**
+
+            O ganhador poderá escolher exclusivamente uma das seguintes opções:
+
+            **OPÇÃO 1 – DINHEIRO:** R$ 10.000,00 (dez mil reais), pagos via PIX.
+
+            **OPÇÃO 2 – MOTOCICLETA:** 1 (uma) motocicleta Yamaha DT 200, ano 1991, modelo clássico de rua, reformada conforme o padrão original, com mais de R$ 25.000,00 investidos em peças e mão de obra.
+
+            A motocicleta encontra-se com a documentação em dia, sem pendências e apta à transferência de propriedade para o ganhador.
+
+            **IMPORTANTE:** As opções são alternativas entre si. O ganhador receberá somente o prêmio escolhido, não sendo cumulativos o valor em dinheiro e a motocicleta.
           </p>
         </section>
 
@@ -183,7 +190,7 @@ export default function Regulamento() {
           >
             Falar pelo WhatsApp
           </a>
-             <Link
+          <Link
             href="/numeros"
             className="inline-block rounded-xl px-8 py-3 font-bold text-white shadow-md transition-colors duration-200 hover:bg-[#d2006c]"
             style={{ backgroundColor: "#ff3f9a" }}
@@ -196,16 +203,16 @@ export default function Regulamento() {
 
       </div>
 
-        <section className="rodaoe mt-10 w-full">
+      <section className="rodaoe mt-10 w-full">
 
-                {/* RODAPÉ */}
-                <footer className="w-full bg-[#fdf9f7] px-5 py-8 text-center text-sm">
-                    <p className="font-serif text-xl font-bold text-[#f51b91]">
-                        Um Sonho por um Sonho
-                    </p>
-                </footer>
+        {/* RODAPÉ */}
+        <footer className="w-full bg-[#fdf9f7] px-5 py-8 text-center text-sm">
+          <p className="font-serif text-xl font-bold text-[#f51b91]">
+            Um Sonho por um Sonho
+          </p>
+        </footer>
 
-            </section>
+      </section>
     </main>
   );
 }

@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 type Cota = {
     numero: string;
@@ -15,6 +16,7 @@ type ResultadoPagamento = {
 };
 
 export default function GradeNumeros() {
+    const router = useRouter();
     const [cotas, setCotas] = useState<Cota[]>([]);
     const [erro, setErro] = useState(false);
     const [carregando, setCarregando] = useState(true);
@@ -181,7 +183,7 @@ export default function GradeNumeros() {
                 })
             );
 
-            window.location.href = "/admin";
+           router.push("/admin");
             return;
         }
 

@@ -1,33 +1,38 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
+import { pool } from "@/lib/db";
 
-import { Cormorant_Garamond } from "next/font/google";
 
-const cormorant = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["400"],
-});
+
 
 export const instant = false;
 
 export default async function Home() {
-  const { data: cotas, error } = await supabase
-    .from("raffle_numbers")
-    .select("numero, status");
+  let cotas: { numero: number; status: string }[] = [];
+  let erroConsulta = false;
 
-  const total = cotas?.length ?? 0;
+  try {
+    const resultado = await pool.query<{
+      numero: number;
+      status: string;
+    }>(
+      "SELECT numero, status FROM public.raffle_numbers ORDER BY numero"
+    );
 
-  const livres =
-    cotas?.filter((cota) => cota.status === "livre").length ?? 0;
+    cotas = resultado.rows;
+  } catch (erro) {
+    console.error("Erro ao consultar cotas:", erro);
+    erroConsulta = true;
+  }
 
-  const reservadas =
-    cotas?.filter((cota) => cota.status === "reservada").length ?? 0;
+  const total = cotas.length;
 
-  const pagas =
-    cotas?.filter((cota) => cota.status === "paga").length ?? 0;
+  const livres = cotas.filter((cota) => cota.status === "livre").length;
 
+  const reservadas = cotas.filter((cota) => cota.status === "reservada").length;
+
+  const pagas = cotas.filter((cota) => cota.status === "paga").length;
   const percentualVendido =
     total > 0 ? (pagas / total) * 100 : 0;
 
@@ -109,10 +114,10 @@ export default async function Home() {
 
 
             <p className="texto-padrao mt-6">
-              Esta rifa nasceu de um propósito: viabilizar um intercâmbio
+              Esta ação nasceu de um propósito: viabilizar um intercâmbio
               — uma jornada de estudo, cultura e crescimento fora do país.
               Cada número vendido é um passo a mais nessa viagem,
-              e a moto é o presente para quem caminhar junto.
+              e a moto é o presente para quem caminhar junto!
               Você concorre a uma clássica reformada e, ao mesmo tempo,
               faz parte de uma história de superação.
               Duas histórias rodando juntas: a da moto que volta às ruas
@@ -197,7 +202,7 @@ export default async function Home() {
       <section className="bg-[#fff8fb] px-5 py-12 sm:px-8">
         <div className="mx-auto max-w-6xl">
 
-          {error ? (
+          {erroConsulta ? (
             <div className="rounded-2xl border border-pink-200 bg-white p-6 shadow-sm">
               <p className="text-sm text-gray-600">
                 Não foi possível consultar o progresso das cotas no momento.

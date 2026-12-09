@@ -1,12 +1,21 @@
 export const instant = false;
-import { supabase } from "@/lib/supabase";
+import { pool } from "@/lib/db";
 
 export default async function Transparencia() {
-  const { data: cotas, error } = await supabase
-    .from("raffle_numbers")
-    .select("numero, status");
+  let cotas: { numero: number; status: string }[] = [];
 
-  if (error || !cotas) {
+  try {
+    const resultado = await pool.query<{
+      numero: number;
+      status: string;
+    }>(
+      "SELECT numero, status FROM public.raffle_numbers ORDER BY numero"
+    );
+
+    cotas = resultado.rows;
+  } catch (erro) {
+    console.error("Erro ao consultar cotas:", erro);
+
     return (
       <main className="min-h-screen bg-gray-50 px-6 py-12 text-gray-900">
         <div className="mx-auto max-w-4xl rounded-2xl bg-white p-8 shadow-sm">
