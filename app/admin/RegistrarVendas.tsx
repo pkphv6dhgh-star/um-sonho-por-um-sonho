@@ -59,7 +59,7 @@ function validarDadosVenda(valor: string | null): DadosVendaInicial | null {
                     typeof numero === "number" &&
                     Number.isInteger(numero) &&
                     numero >= 1 &&
-                    numero <= 9999
+                    numero <= 1000
             )
         ) {
             return null;

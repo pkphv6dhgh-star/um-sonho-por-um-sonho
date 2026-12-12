@@ -310,7 +310,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const checkoutUrl = resultado.sandbox_init_point;
+    const checkoutUrl = resultado.init_point;
 
     if (!checkoutUrl) {
       return NextResponse.json(
