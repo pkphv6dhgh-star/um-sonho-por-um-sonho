@@ -1,221 +1,89 @@
-
-const { loadEnvConfig } = require("@next/env");
 const { Pool } = require("pg");
 
-// Carrega as variáveis do .env.local.
-loadEnvConfig(process.cwd());
-
 if (!process.env.DATABASE_URL) {
-    console.error("[EXPIRAÇÃO] DATABASE_URL não configurada.");
-    process.exit(1);
+  console.error("[EXPIRAÇÃO] DATABASE_URL não configurada.");
+  process.exit(1);
 }
 
 const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
+  connectionString: process.env.DATABASE_URL,
 });
 
 async function expirarReservas() {
-    const client = await pool.connect();
+  const client = await pool.connect();
 
-    try {
-        await client.query("BEGIN");
+  try {
+    await client.query("BEGIN");
 
-        let gruposExpirados = 0;
-        let comprasIndividuaisExpiradas = 0;
-        let cotasLiberadas = 0;
-        let cotasRevisaoLiberadas = 0;
-
-        // 1. Localiza compras em lote com reserva vencida.
-        const grupos = await client.query(`
-      SELECT id
-      FROM public.compras_online
+    // 1. Cancela grupos de compra (compras_online) pendentes e vencidos
+    const grupos = await client.query(`
+      UPDATE public.compras_online
+      SET status_pagamento = 'cancelado'
       WHERE status_pagamento = 'pendente'
         AND reserva_expira_em <= NOW()
-      ORDER BY reserva_expira_em
-      FOR UPDATE SKIP LOCKED
+      RETURNING id
     `);
 
-        for (const grupo of grupos.rows) {
-            const cotas = await client.query(
-                `
-                    SELECT numero_cota, reserva_expira_em
-                    FROM public.compras_cotas
-                    WHERE grupo_compra_id = $1
-                    AND status_pagamento = 'pendente'
-                    ORDER BY numero_cota
-                    FOR UPDATE
-                    `,
-                [grupo.id]
-            );
+    // 2. Cancela compras individuais ou vinculadas a grupos já cancelados/vencidos
+    const compras = await client.query(`
+      UPDATE public.compras_cotas
+      SET
+        status_pagamento = 'cancelado',
+        reserva_expira_em = NULL
+      WHERE status_pagamento = 'pendente'
+        AND (
+          reserva_expira_em <= NOW()
+          OR grupo_compra_id IN (
+            SELECT id FROM public.compras_online WHERE status_pagamento = 'cancelado'
+          )
+        )
+      RETURNING id
+    `);
 
-            const reservas = cotas.rows;
+    // 3. Limpa reserva_expira_em de compras em revisão cujo prazo já passou
+    await client.query(`
+      UPDATE public.compras_cotas
+      SET reserva_expira_em = NULL
+      WHERE status_pagamento = 'revisao'
+        AND reserva_expira_em <= NOW()
+    `);
 
-            await client.query(
-                `
-          UPDATE public.compras_cotas
-          SET
-            status_pagamento = 'cancelado',
-            reserva_expira_em = NULL
-          WHERE grupo_compra_id = $1
-            AND status_pagamento = 'pendente'
-        `,
-                [grupo.id]
-            );
-
-            for (const cota of reservas) {
-                if (!cota.reserva_expira_em) continue;
-
-                const liberada = await client.query(
-                    `
+    // 4. Libera TODAS as cotas em raffle_numbers cujo prazo de reserva já venceu
+    const cotasLiberadas = await client.query(`
       UPDATE public.raffle_numbers
       SET
         status = 'livre',
         reservado_ate = NULL,
         reserva_expira_em = NULL,
         updated_at = NOW()
-      WHERE numero = $1
-        AND status = 'reservada'
-        AND reserva_expira_em = $2
-        AND reserva_expira_em <= NOW()
-      RETURNING numero
-    `,
-                    [cota.numero_cota, cota.reserva_expira_em]
-                );
-
-                cotasLiberadas += liberada.rowCount ?? 0;
-            }
-
-            await client.query(
-                `
-          UPDATE public.compras_online
-          SET status_pagamento = 'cancelado'
-          WHERE id = $1
-            AND status_pagamento = 'pendente'
-        `,
-                [grupo.id]
-            );
-
-            gruposExpirados++;
-        }
-
-        // 2. Localiza compras individuais vencidas que não pertencem a grupos.
-        const individuais = await client.query(`
-          SELECT id, numero_cota, reserva_expira_em
-            FROM public.compras_cotas
-            WHERE grupo_compra_id IS NULL
-            AND status_pagamento = 'pendente'
-            AND reserva_expira_em <= NOW()
-            ORDER BY reserva_expira_em
-            FOR UPDATE SKIP LOCKED
-                `);
-
-        for (const compra of individuais.rows) {
-            await client.query(
-                `
-          UPDATE public.compras_cotas
-          SET
-            status_pagamento = 'cancelado',
-            reserva_expira_em = NULL
-          WHERE id = $1
-            AND status_pagamento = 'pendente'
-        `,
-                [compra.id]
-            );
-
-            const liberada = await client.query(
-                `
-          UPDATE public.raffle_numbers
-          SET
-            status = 'livre',
-            reservado_ate = NULL,
-            reserva_expira_em = NULL,
-            updated_at = NOW()
-            WHERE numero = $1
-            AND status = 'reservada'
-            AND reserva_expira_em = $2
-            AND reserva_expira_em <= NOW()
-                    RETURNING numero
-        `,
-                [compra.numero_cota, compra.reserva_expira_em]
-            );
-
-            cotasLiberadas += liberada.rowCount ?? 0;
-            comprasIndividuaisExpiradas++;
-        }
-
-
-
-        // 3. Libera cotas vencidas de compras que precisam de análise.
-        // Confere também se a data da reserva continua sendo a mesma.
-        // Isso protege reservas posteriores feitas por outros compradores.
-        const liberadasRevisao = await client.query(`
-      UPDATE public.raffle_numbers AS r
-      SET
-        status = 'livre',
-        reservado_ate = NULL,
-        reserva_expira_em = NULL,
-        updated_at = NOW()
-      WHERE r.status = 'reservada'
-        AND r.reserva_expira_em <= NOW()
-        AND EXISTS (
-          SELECT 1
-          FROM public.compras_cotas cc
-          LEFT JOIN public.compras_online co
-            ON co.id = cc.grupo_compra_id
-          WHERE cc.numero_cota = r.numero
-            AND cc.status_pagamento = 'revisao'
-            AND cc.reserva_expira_em = r.reserva_expira_em
-            AND (
-              cc.grupo_compra_id IS NULL
-              OR co.status_pagamento = 'revisao'
-            )
-        )
-      RETURNING r.numero
-    `);
-
-        cotasRevisaoLiberadas = liberadasRevisao.rowCount ?? 0;
-
-        // Preserva o status "revisao", limpando apenas reservas vencidas.
-        await client.query(`
-      UPDATE public.compras_cotas cc
-      SET reserva_expira_em = NULL
-      WHERE cc.status_pagamento = 'revisao'
-        AND cc.reserva_expira_em <= NOW()
+      WHERE status = 'reservada'
         AND (
-          cc.grupo_compra_id IS NULL
-          OR EXISTS (
-            SELECT 1
-            FROM public.compras_online co
-            WHERE co.id = cc.grupo_compra_id
-              AND co.status_pagamento = 'revisao'
-          )
+          reserva_expira_em <= NOW()
+          OR reservado_ate <= NOW()
+          OR (reserva_expira_em IS NULL AND reservado_ate IS NULL)
         )
+      RETURNING numero
     `);
 
+    await client.query("COMMIT");
 
-
-        await client.query("COMMIT");
-
-        console.log("[EXPIRAÇÃO] Processo concluído.");
-        console.log("Grupos expirados:", gruposExpirados);
-        console.log("Compras individuais expiradas:", comprasIndividuaisExpiradas);
-        console.log("Cotas liberadas:", cotasLiberadas);
-        console.log("Cotas de compras em revisão liberadas:", cotasRevisaoLiberadas);
-
-    } catch (erro) {
-        await client.query("ROLLBACK");
-        console.error("[EXPIRAÇÃO] Erro ao processar reservas:", erro);
-        throw erro;
-
-    } finally {
-        client.release();
-    }
+    console.log("[EXPIRAÇÃO] Processo concluído com sucesso.");
+    console.log("Grupos cancelados:", grupos.rowCount ?? 0);
+    console.log("Registros de cotas cancelados:", compras.rowCount ?? 0);
+    console.log("Cotas devolvidas para livre:", cotasLiberadas.rowCount ?? 0);
+  } catch (erro) {
+    await client.query("ROLLBACK");
+    console.error("[EXPIRAÇÃO] Erro ao processar reservas:", erro);
+    throw erro;
+  } finally {
+    client.release();
+  }
 }
 
 expirarReservas()
-    .catch(() => {
-        process.exitCode = 1;
-    })
-    .finally(async () => {
-        await pool.end();
-    });
+  .catch(() => {
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await pool.end();
+  });
