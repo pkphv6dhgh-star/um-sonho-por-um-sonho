@@ -273,6 +273,7 @@ export async function POST(request: Request) {
         // Não exclui Pix nem cartão.
        
 payment_methods: {
+  default_payment_method_id: "pix",
   excluded_payment_types: [
     { id: "credit_card" },
     { id: "debit_card" },
@@ -283,6 +284,7 @@ payment_methods: {
   excluded_payment_methods: [
     { id: "account_money" },
   ],
+  installments: 1,
 },
 
         notification_url: webhookUrl,
