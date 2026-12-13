@@ -234,6 +234,7 @@ export async function POST(request: Request) {
       client.release();
     }
 
+    
     // Cria a preferência no Mercado Pago.
     const quantidade = numeros.length;
     const total = quantidade * 45;
@@ -248,9 +249,11 @@ export async function POST(request: Request) {
             id: compraEmLote
               ? "compra-lote"
               : String(numeros[0]).padStart(4, "0"),
+
             title: compraEmLote
               ? `${quantidade} cotas - Um Sonho por um Sonho`
               : `Cota ${String(numeros[0]).padStart(4, "0")} - Um Sonho por um Sonho`,
+
             quantity: quantidade,
             unit_price: 45,
             currency_id: "BRL",
@@ -265,6 +268,22 @@ export async function POST(request: Request) {
           quantidade,
           total_centavos: quantidade * 4500,
         },
+
+        // Mantém os meios de pagamento habilitados na conta.
+        // Não exclui Pix nem cartão.
+       
+payment_methods: {
+  excluded_payment_types: [
+    { id: "credit_card" },
+    { id: "debit_card" },
+    { id: "ticket" },
+    { id: "atm" },
+    { id: "prepaid_card" },
+  ],
+  excluded_payment_methods: [
+    { id: "account_money" },
+  ],
+},
 
         notification_url: webhookUrl,
 
@@ -299,7 +318,9 @@ export async function POST(request: Request) {
     );
 
     if (atualizacao.rowCount !== 1) {
-      console.error("Não foi possível localizar a compra para salvar a preferência.");
+      console.error(
+        "Não foi possível localizar a compra para salvar a preferência."
+      );
 
       return NextResponse.json(
         {
@@ -316,14 +337,14 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           erro:
-            "A preferência foi criada, mas não há URL de checkout de teste disponível.",
+            "A preferência foi criada, mas não há URL de checkout disponível.",
         },
         { status: 502 }
       );
     }
 
     return NextResponse.json({
-      mensagem: "Compra registrada e checkout de teste criado.",
+      mensagem: "Compra registrada e checkout criado.",
       compraId,
       numeros,
       quantidade,
@@ -331,6 +352,7 @@ export async function POST(request: Request) {
       preferenceId: resultado.id,
       checkoutUrl,
     });
+
   } catch (erro) {
     console.error("Erro ao iniciar checkout:", erro);
 
