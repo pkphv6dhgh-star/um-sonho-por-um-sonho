@@ -1,20 +1,28 @@
 import { Pool } from "pg";
 
-// Mantém um único pool de conexões compartilhado.
 const globalForPg = globalThis as unknown as {
   pgPool: Pool | undefined;
 };
 
+const connectionString = process.env.DATABASE_URL;
+const isLocalDatabase =
+  !connectionString ||
+  connectionString.includes("localhost") ||
+  connectionString.includes("127.0.0.1");
+
 export const pool =
   globalForPg.pgPool ??
   new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString,
     max: 10,
-    idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 5000,
+    idleTimeoutMillis: 15000,
+    connectionTimeoutMillis: 10000,
+    keepAlive: true,
+    ...(!isLocalDatabase && process.env.DATABASE_SSL !== "false"
+      ? { ssl: { rejectUnauthorized: false } }
+      : {}),
   });
 
-// Testa a conexão apenas quando um novo pool é criado.
 if (!globalForPg.pgPool) {
   console.log("[PostgreSQL] Testando conexão...");
 
