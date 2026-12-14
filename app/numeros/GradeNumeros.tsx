@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -183,7 +182,7 @@ export default function GradeNumeros() {
                 })
             );
 
-           router.push("/admin");
+            router.push("/admin");
             return;
         }
 
@@ -212,7 +211,7 @@ export default function GradeNumeros() {
                 );
             }
 
-          const url = resultado.checkoutUrl;
+            const url = resultado.checkoutUrl;
 
             if (!url) {
                 throw new Error(
@@ -313,20 +312,30 @@ export default function GradeNumeros() {
                             Grade de números
                         </h2>
 
-                        <div className="text-sm">
+                        <div className="text-sm sm:text-right">
                             <p className="text-[#756570]">
                                 Consulta realizada:{" "}
                                 {ultimaAtualizacao || "—"}
                             </p>
 
-                            <button
-                                type="button"
-                                disabled={carregando}
-                                onClick={() => window.location.reload()}
-                                className="mt-4 inline-flex items-center justify-center rounded-xl bg-[#D2006C] px-7 py-3.5 text-base font-semibold text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#ff0077] hover:shadow-lg active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                                Atualizar números
-                            </button>
+                            <div className="mt-4 flex flex-wrap items-center gap-3 sm:justify-end">
+                                <button
+                                    type="button"
+                                    disabled={carregando}
+                                    onClick={() => window.location.reload()}
+                                    className="inline-flex items-center justify-center rounded-xl bg-[#D2006C] px-7 py-3.5 text-base font-semibold text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#ff0077] hover:shadow-lg active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    Atualizar números
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => router.push("/minhas-cotas")}
+                                    className="inline-flex items-center justify-center rounded-xl border border-[#D2006C] bg-white px-6 py-3.5 text-base font-semibold text-[#D2006C] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FCEAF2] active:translate-y-0"
+                                >
+                                    Consultar minhas cotas
+                                </button>
+                            </div>
                         </div>
                     </div>
 
