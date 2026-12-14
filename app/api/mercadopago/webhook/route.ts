@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import type { PoolClient } from "pg";
@@ -30,7 +29,7 @@ function validarAssinatura(
   }
 
   const manifesto =
-    `id:${paymentId.toLowerCase()};request-id:${requestId};ts:${timestamp};`;
+    id:${paymentId.toLowerCase()};request-id:${requestId};ts:${timestamp};;
 
   const assinaturaEsperada = createHmac("sha256", segredo)
     .update(manifesto)
@@ -558,4 +557,4 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
-}
+} 
