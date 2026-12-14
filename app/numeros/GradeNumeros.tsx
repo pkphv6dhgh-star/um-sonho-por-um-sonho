@@ -212,9 +212,7 @@ export default function GradeNumeros() {
                 );
             }
 
-            const url =
-                resultado.checkoutUrlTeste ||
-                resultado.checkoutUrl;
+          const url = resultado.checkoutUrl;
 
             if (!url) {
                 throw new Error(
