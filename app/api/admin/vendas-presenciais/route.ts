@@ -1,7 +1,23 @@
-
 import { NextResponse } from "next/server";
 import { verificarSessaoAdmin } from "@/lib/admin-session";
 import { pool } from "@/lib/db";
+
+const VALOR_COTA_CENTAVOS = 4500;
+
+function obterOrigemRequisicao(request: Request): string {
+  const host =
+    request.headers.get("x-forwarded-host") ??
+    request.headers.get("host");
+  const proto =
+    request.headers.get("x-forwarded-proto") ??
+    new URL(request.url).protocol.replace(":", "");
+
+  if (host) {
+    return `${proto}://${host}`;
+  }
+
+  return new URL(request.url).origin;
+}
 
 export async function POST(request: Request) {
   try {
@@ -15,11 +31,18 @@ export async function POST(request: Request) {
       );
     }
 
-    // 2. Verificar a origem da requisição
+    // 2. Verificar a origem da requisição (considerando proxy reverso)
     const origem = request.headers.get("origin");
-    const origemEsperada = new URL(request.url).origin;
+    const origemEsperada = obterOrigemRequisicao(request);
+    const origensPermitidas = new Set([
+      origemEsperada,
+      new URL(request.url).origin,
+      ...(process.env.NEXT_PUBLIC_APP_URL
+        ? [new URL(process.env.NEXT_PUBLIC_APP_URL).origin]
+        : []),
+    ]);
 
-    if (!origem || origem !== origemEsperada) {
+    if (!origem || !origensPermitidas.has(origem)) {
       return NextResponse.json(
         { erro: "Origem da requisição inválida." },
         { status: 403 }
@@ -35,13 +58,20 @@ export async function POST(request: Request) {
     }
 
     // 4. Ler e validar os dados
-    const dados = await request.json();
+    const dados = await request.json().catch(() => null);
+
+    if (!dados || typeof dados !== "object") {
+      return NextResponse.json(
+        { erro: "Corpo da requisição inválido." },
+        { status: 400 }
+      );
+    }
 
     const nome = typeof dados.nome === "string" ? dados.nome.trim() : "";
     const telefone =
       typeof dados.telefone === "string" ? dados.telefone.trim() : "";
     const email =
-      typeof dados.email === "string" ? dados.email.trim() : "";
+      typeof dados.email === "string" ? dados.email.trim().toLowerCase() : "";
     const numeros = dados.numeros;
 
     if (
@@ -166,11 +196,11 @@ export async function POST(request: Request) {
             'pago',
             'presencial',
             'dinheiro',
-            4500,
+            $4,
             $3
           FROM unnest($2::integer[]) AS numero
         `,
-        [participanteId, numeros, administrador]
+        [participanteId, numeros, administrador, VALOR_COTA_CENTAVOS]
       );
 
       // 9. Atualizar situação das cotas
@@ -196,7 +226,7 @@ export async function POST(request: Request) {
           participante_id: participanteId,
           numeros,
           quantidade: numeros.length,
-          valor_total_centavos: numeros.length * 4500,
+          valor_total_centavos: numeros.length * VALOR_COTA_CENTAVOS,
         },
       });
     } catch (erro) {
