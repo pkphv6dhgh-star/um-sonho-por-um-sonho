@@ -188,7 +188,7 @@ export default function GradeNumeros() {
         }
 
         try {
-            const resposta = await fetch("/api/mercadopago", {
+            const resposta = await fetch("/api/mercadopago/teste", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
