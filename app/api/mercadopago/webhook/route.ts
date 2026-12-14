@@ -28,8 +28,7 @@ function validarAssinatura(
     return false;
   }
 
-  const manifesto =
-    id:${paymentId.toLowerCase()};request-id:${requestId};ts:${timestamp};;
+const manifesto = `id:${paymentId.toLowerCase()};request-id:${requestId};ts:${timestamp};`;
 
   const assinaturaEsperada = createHmac("sha256", segredo)
     .update(manifesto)
