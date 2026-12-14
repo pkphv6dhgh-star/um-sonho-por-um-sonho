@@ -3,12 +3,13 @@ import { pool } from "@/lib/db";
 
 export async function POST(request: Request) {
   try {
-    const dados = await request.json();
-    const email = String(dados.email ?? "").trim().toLowerCase();
+    const dados = await request.json().catch(() => null);
+    const email = String(dados?.email ?? "").trim().toLowerCase();
 
     if (
-      !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ||
-      email.length > 254
+      !email ||
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     ) {
       return NextResponse.json(
         { erro: "Informe um e-mail válido." },
